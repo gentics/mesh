@@ -59,12 +59,16 @@ import com.gentics.mesh.liquibase.LiquibaseLogService;
 import com.gentics.mesh.liquibase.LiquibaseStartupContext;
 import com.gentics.mesh.liquibase.LiquibaseUIService;
 import com.gentics.mesh.metric.MetricsService;
+import com.gentics.mesh.tracing.MeshTracing;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory;
 
 import dagger.Lazy;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Timer;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.Span;
 import io.vertx.core.Vertx;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -85,6 +89,16 @@ import liquibase.Scope;
 @Singleton
 public class HibernateDatabase extends CommonDatabase implements Database, Serializable {
 	private static final long serialVersionUID = -5624750153838267051L;
+
+	/**
+	 * Span attribute of the transaction span: the number of retries
+	 */
+	private static final AttributeKey<Long> TX_RETRIES = AttributeKey.longKey("mesh.tx.retries");
+
+	/**
+	 * Attribute of the retry event: the type of the exception, which caused the retry (OpenTelemetry semantic conventions)
+	 */
+	private static final AttributeKey<String> EXCEPTION_TYPE = AttributeKey.stringKey("exception.type");
 
 	private final Lazy<Vertx> vertx;
 	private final TransactionComponent.Factory txFactory;
@@ -347,65 +361,83 @@ public class HibernateDatabase extends CommonDatabase implements Database, Seria
 		int maxRetry = options.getStorageOptions().getRetryLimit();
 		Throwable cause = null;
 		Optional<EventQueueBatch> maybeBatch = Optional.empty();
-		for (int retry = 0; retry < maxRetry; retry++) {
-			Timer.Sample sample = Timer.start();
-			// Check the status to prevent transactions during shutdown
-			checkStatus();
-			HibernateWork<T> work = null;
-			try (HibernateTx tx = tx()) {
-				SessionImpl session = tx.<HibernateTx>unwrap().getSessionImpl();
-				work = new HibernateWork<>(tx, txHandler);
-				session.doWork(work);
-				handlerResult = work.getResult();
-				handlerFinished = true;
-				tx.success();
-				maybeBatch = tx.data().maybeGetEventQueueBatch();
-			} catch (GenericRestException e) {
-				// Don't log. Just throw it along so that others can handle it
-				throw e;
-			} catch (RuntimeException e) {
-				if (retryAfterException(e)) {
-					cause = e;
-					if (log.isTraceEnabled()) {
-						log.trace("Error while handling transaction. Retrying " + retry, e);
-					}
-					int delay = options.getStorageOptions().getRetryDelayMillis();
-					if (retry > 0 && delay > 0) {
-						try {
-							Thread.sleep(delay);
-						} catch (InterruptedException e1) {
-							e1.printStackTrace();
+		// The span covers getting the connection, the work, the commit and the retries (not the event dispatch)
+		Span span = MeshTracing.startSpan("Transaction");
+		try (io.opentelemetry.context.Scope scope = span.makeCurrent()) {
+			for (int retry = 0; retry < maxRetry; retry++) {
+				Timer.Sample sample = Timer.start();
+				// Check the status to prevent transactions during shutdown
+				checkStatus();
+				HibernateWork<T> work = null;
+				try (HibernateTx tx = tx()) {
+					SessionImpl session = tx.<HibernateTx>unwrap().getSessionImpl();
+					work = new HibernateWork<>(tx, txHandler);
+					session.doWork(work);
+					handlerResult = work.getResult();
+					handlerFinished = true;
+					tx.success();
+					maybeBatch = tx.data().maybeGetEventQueueBatch();
+				} catch (GenericRestException e) {
+					// Don't log. Just throw it along so that others can handle it
+					throw e;
+				} catch (RuntimeException e) {
+					if (retryAfterException(e)) {
+						cause = e;
+						if (log.isTraceEnabled()) {
+							log.trace("Error while handling transaction. Retrying " + retry, e);
 						}
+						span.addEvent("retry", Attributes.of(EXCEPTION_TYPE, e.getClass().getName()));
+						span.setAttribute(TX_RETRIES, retry + 1L);
+						int delay = options.getStorageOptions().getRetryDelayMillis();
+						if (retry > 0 && delay > 0) {
+							try {
+								Thread.sleep(delay);
+							} catch (InterruptedException e1) {
+								e1.printStackTrace();
+							}
+						}
+						// Reset previous result
+						handlerFinished = false;
+						handlerResult = null;
+					} else {
+						if (log.isDebugEnabled()) {
+							log.debug("Error handling transaction", e);
+						}
+						throw e;
 					}
-					// Reset previous result
-					handlerFinished = false;
-					handlerResult = null;
-				} else {
+				} catch (Exception e) {
 					if (log.isDebugEnabled()) {
 						log.debug("Error handling transaction", e);
 					}
-					throw e;
+					throw new RuntimeException("Transaction error", e);
+				} finally {
+					sample.stop(txTimer);
 				}
-			} catch (Exception e) {
-				if (log.isDebugEnabled()) {
-					log.debug("Error handling transaction", e);
+				if (!handlerFinished && log.isDebugEnabled()) {
+					log.debug("Retrying .. {" + retry + "}");
+					if (metrics.isEnabled()) {
+						txRetryCounter.increment();
+					}
 				}
-				throw new RuntimeException("Transaction error", e);
-			} finally {
-				sample.stop(txTimer);
-			}
-			if (!handlerFinished && log.isDebugEnabled()) {
-				log.debug("Retrying .. {" + retry + "}");
-				if (metrics.isEnabled()) {
-					txRetryCounter.increment();
+				if (handlerFinished) {
+					break;
 				}
 			}
-			if (handlerFinished) {
-				maybeBatch.ifPresent(EventQueueBatch::dispatch);
-				return handlerResult;
+			if (!handlerFinished) {
+				throw new RuntimeException("Retry limit {" + maxRetry + "} for trx exceeded", cause);
 			}
+		} catch (GenericRestException e) {
+			// An error for the client (e.g. not found), not an error of the transaction
+			span.recordException(e);
+			throw e;
+		} catch (RuntimeException | Error e) {
+			MeshTracing.recordError(span, e);
+			throw e;
+		} finally {
+			span.end();
 		}
-		throw new RuntimeException("Retry limit {" + maxRetry + "} for trx exceeded", cause);
+		maybeBatch.ifPresent(EventQueueBatch::dispatch);
+		return handlerResult;
 	}
 
 	/**

@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import com.gentics.mesh.core.db.Database;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.handler.VersionUtils;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import io.vertx.core.Vertx;
 import io.vertx.ext.web.Router;
@@ -68,6 +69,8 @@ public class APIRouterImpl implements APIRouter {
 				storage.getBodyHandler().handle(rh);
 			}
 		});
+		// The body handler may continue without the tracing context (e.g. after writing a file upload)
+		router.route().handler(MeshTracing::restoreRequestContext);
 
 	}
 

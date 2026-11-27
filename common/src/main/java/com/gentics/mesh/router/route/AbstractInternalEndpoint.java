@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.apache.commons.lang3.StringUtils;
+
 import com.gentics.mesh.auth.MeshAuthChain;
 import com.gentics.mesh.core.db.Database;
 import com.gentics.mesh.core.endpoint.admin.LocalConfigApi;
@@ -114,9 +116,19 @@ public abstract class AbstractInternalEndpoint implements InternalCommonEndpoint
 
 	@Override
 	public InternalEndpointRoute createRoute() {
-		InternalEndpointRoute endpoint = new InternalEndpointRouteImpl(getRouter(), localConfigApi, db);
+		InternalEndpointRoute endpoint = new InternalEndpointRouteImpl(getRouter(), localConfigApi, db, getRoutePrefix());
 		endpointRoutes.add(endpoint);
 		return endpoint;
+	}
+
+	/**
+	 * Return the part of the route template between the API version and the path of a route of this endpoint (e.g.
+	 * <code>/users</code>), used to name the routes in the tracing spans.
+	 *
+	 * @return Route prefix
+	 */
+	protected String getRoutePrefix() {
+		return StringUtils.isEmpty(basePath) ? "" : "/" + basePath;
 	}
 
 	/**

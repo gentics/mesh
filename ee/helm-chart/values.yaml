@@ -127,6 +127,12 @@ extraEnv:
 # JAVA_TOOL_OPTIONS above stays untouched) and sends traces, metrics and logs to an
 # OTLP endpoint. Any OTEL_* or JDK_JAVA_OPTIONS variable set in extraEnv wins.
 # Under the CMP umbrella, global.otel.* provides the defaults.
+# The image also contains the Mesh extension with the sampler gentics_mesh (traces
+# requests except health/event bus/monitoring, and background work like jobs and
+# index syncs). Override it in extraEnv, e.g. OTEL_TRACES_SAMPLER=always_off.
+# Trace size of migrations and index syncs: MESH_TRACING_MAX_BATCH_SPANS (default
+# 1000) and MESH_TRACING_DETAILED_BATCHES (default 5) in extraEnv.
+# See the Mesh documentation, page "Tracing".
 otel:
   # null: follow global.otel.enabled (off when unset); true/false: override
   enabled: null

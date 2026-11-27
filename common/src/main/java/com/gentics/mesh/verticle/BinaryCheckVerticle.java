@@ -12,6 +12,11 @@ import com.gentics.mesh.core.rest.schema.BinaryFieldSchema;
 import com.gentics.mesh.etc.config.HttpServerConfig;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.rest.client.MeshRestClientConfig;
+import com.gentics.mesh.tracing.MeshTracing;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Scope;
 import io.vertx.core.AbstractVerticle;
 import io.vertx.core.json.JsonObject;
 import org.slf4j.Logger;
@@ -37,6 +42,11 @@ import java.util.Set;
 public class BinaryCheckVerticle extends AbstractVerticle {
 
 	public static final Logger log = LoggerFactory.getLogger(BinaryCheckVerticle.class);
+
+	/**
+	 * Span attribute of the binary check span: the number of checked binaries
+	 */
+	private static final AttributeKey<Long> BINARIES = AttributeKey.longKey("mesh.binary_check.binaries");
 
 	/**
 	 * Wrapper class for necessary information for check requests.
@@ -156,8 +166,20 @@ public class BinaryCheckVerticle extends AbstractVerticle {
 			});
 		});
 
-		for (BinaryCheckContext ctx : checkContexts) {
-			checkBinary(ctx);
+		if (checkContexts.isEmpty()) {
+			return;
+		}
+		// a check run with work is traced in a trace of its own
+		Span span = MeshTracing.startBackgroundSpan("Binary check", Attributes.of(BINARIES, (long) checkContexts.size()));
+		try (Scope scope = MeshTracing.backgroundContext(span).makeCurrent()) {
+			for (BinaryCheckContext ctx : checkContexts) {
+				checkBinary(ctx);
+			}
+		} catch (RuntimeException | Error e) {
+			MeshTracing.recordError(span, e);
+			throw e;
+		} finally {
+			span.end();
 		}
 	}
 

@@ -65,6 +65,13 @@
 			<groupId>com.google.dagger</groupId>
 			<artifactId>dagger</artifactId>
 		</dependency>
+
+		<!-- Extension for the OpenTelemetry Java agent, copied into the image -->
+		<dependency>
+			<groupId>com.gentics.mesh</groupId>
+			<artifactId>mesh-otel-extension</artifactId>
+			<scope>provided</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -118,6 +125,12 @@
 									<version>${otel.javaagent.version}</version>
 									<outputDirectory>${project.build.directory}</outputDirectory>
 									<destFileName>opentelemetry-javaagent.jar</destFileName>
+								</artifactItem>
+								<artifactItem>
+									<groupId>com.gentics.mesh</groupId>
+									<artifactId>mesh-otel-extension</artifactId>
+									<outputDirectory>${project.build.directory}</outputDirectory>
+									<destFileName>opentelemetry-mesh-extension.jar</destFileName>
 								</artifactItem>
 							</artifactItems>
 						</configuration>

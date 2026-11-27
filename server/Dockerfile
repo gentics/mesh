@@ -10,6 +10,10 @@ ENV MESH_BINARY_DIR=/uploads
 ENV MESH_TEMP_DIR=/tmpq
 ENV HOME=/mesh
 ENV JAVA_TOOL_OPTIONS="-Xms512m -Xmx512m"
+ENV OTEL_JAVAAGENT_EXTENSIONS=/mesh/opentelemetry-mesh-extension.jar
+ENV OTEL_TRACES_SAMPLER=gentics_mesh
+ENV OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS=X-Request-Id
+ENV OTEL_INSTRUMENTATION_HIBERNATE_ENABLED=false
 
 EXPOSE 8080
 EXPOSE 8443
@@ -29,6 +33,7 @@ RUN adduser -D -u 1000 -G root -h /mesh mesh && \
 ADD --chown=1000:0 ./live.sh /mesh/live.sh
 ADD --chown=1000:0 ./target/mesh-server*jar /mesh/mesh.jar
 ADD --chown=1000:0 ./target/opentelemetry-javaagent.jar /mesh/opentelemetry-javaagent.jar
+ADD --chown=1000:0 ./target/opentelemetry-mesh-extension.jar /mesh/opentelemetry-mesh-extension.jar
 ADD --chown=1000:0 ./entrypoint.sh /mesh/
 
 RUN chmod u+x,g+x /mesh/entrypoint.sh
