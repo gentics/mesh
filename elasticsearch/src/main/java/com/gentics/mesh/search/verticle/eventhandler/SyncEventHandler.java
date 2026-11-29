@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -30,12 +31,19 @@ import com.gentics.mesh.search.IndexHandlerRegistryImpl;
 import com.gentics.mesh.search.SearchProvider;
 import com.gentics.mesh.search.index.metric.SyncMetersFactory;
 import com.gentics.mesh.search.verticle.MessageEvent;
+import com.gentics.mesh.tracing.BatchTracing;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import dagger.Lazy;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.context.Context;
 import io.reactivex.Completable;
 import io.reactivex.Flowable;
 import io.reactivex.Single;
 import io.vertx.core.Vertx;
+import io.vertx.core.eventbus.DeliveryOptions;
 import io.vertx.core.json.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,7 +72,9 @@ public class SyncEventHandler implements EventHandler {
 	public static void invokeSync(Vertx vertx, String indexPattern) {
 		SearchIndexSyncEventModel eventModel = new SearchIndexSyncEventModel().setIndexPattern(indexPattern);
 		log.info("Sending sync event for index pattern {}", eventModel.getIndexPattern());
-		vertx.eventBus().publish(INDEX_SYNC_REQUEST.address, new JsonObject(JsonUtil.toJson(eventModel, true)));
+		// the trace context headers allow the sync to link its trace to the trace of the caller
+		vertx.eventBus().publish(INDEX_SYNC_REQUEST.address, new JsonObject(JsonUtil.toJson(eventModel, true)),
+			MeshTracing.inject(new DeliveryOptions()));
 	}
 
 	/**
@@ -131,7 +141,7 @@ public class SyncEventHandler implements EventHandler {
 		if (messageEvent.message instanceof SearchIndexSyncEventModel) {
 			indexPattern = ((SearchIndexSyncEventModel) messageEvent.message).getIndexPattern();
 	}
-		return generateSyncRequests(indexPattern);
+		return generateSyncRequests(indexPattern, messageEvent.link);
 	}
 
 	/**
@@ -141,22 +151,54 @@ public class SyncEventHandler implements EventHandler {
 	 * @return
 	 */
 	public Flowable<SearchRequest> generateSyncRequests(String indexPattern) {
-		return Flowable.concatArray(
-			purgeOldIndices(),
-			syncIndices(indexPattern),
-			publishSyncEndEvent()).doOnSubscribe(ignore -> {
-				log.info("Processing index sync job.");
-				vertx.eventBus().publish(INDEX_SYNC_START.address, null);
-				syncMetersFactory.reset();
-			});
+		return generateSyncRequests(indexPattern, SpanContext.getInvalid());
+	}
+
+	/**
+	 * Generate the sync requests which consist of purging the old indices, syncing the data, publishing the finished event.
+	 * The sync is traced in a trace of its own, from the subscription until the finished event is published.
+	 * 
+	 * @param indexPattern
+	 * @param link span context of the trace, which requested the sync (may be invalid)
+	 * @return
+	 */
+	private Flowable<SearchRequest> generateSyncRequests(String indexPattern, SpanContext link) {
+		return Flowable.defer(() -> {
+			Span span = MeshTracing.startBackgroundSpan("Index sync", Attributes.empty(), Collections.singletonList(link));
+			Context context = MeshTracing.backgroundContext(span);
+			AtomicBoolean ended = new AtomicBoolean();
+			Runnable endSpan = () -> {
+				if (ended.compareAndSet(false, true)) {
+					BatchTracing.recordTotals(context, span);
+					span.end();
+				}
+			};
+			Flowable<SearchRequest> requests = Flowable.concatArray(
+				purgeOldIndices(),
+				syncIndices(indexPattern),
+				publishSyncEndEvent(endSpan)).doOnSubscribe(ignore -> {
+					log.info("Processing index sync job.");
+					vertx.eventBus().publish(INDEX_SYNC_START.address, null);
+					syncMetersFactory.reset();
+				});
+			return MeshTracing.withContext(requests, context)
+				.doOnError(error -> {
+					MeshTracing.recordError(span, error);
+					endSpan.run();
+				})
+				.doOnCancel(endSpan::run);
+		});
 	}
 
 	/**
 	 * This is actually not a search event, but instead just signals the end of an index sync. TODO Find a better way to do this, this will not work on an error
+	 *
+	 * @param endSpan action, which ends the span of the sync
 	 */
-	private Flowable<SearchRequest> publishSyncEndEvent() {
+	private Flowable<SearchRequest> publishSyncEndEvent(Runnable endSpan) {
 		return Flowable.just(SearchRequest.create(provider -> {
 			log.debug("Sending sync complete event");
+			endSpan.run();
 			vertx.eventBus().publish(INDEX_SYNC_FINISHED.address, null);
 			return Completable.complete();
 		}));
@@ -185,11 +227,11 @@ public class SyncEventHandler implements EventHandler {
 		}
 		Optional<Pattern> optPattern = Optional.ofNullable(pattern);
 		return Flowable.fromIterable(registry.get().getHandlers())
-			.flatMap(handler -> handler.init()
+			.flatMap(handler -> MeshTracing.traceFlowable("Index sync " + handler.getType(), handler.init()
 				.doOnSubscribe(ignore -> log.debug("Init for {}", handler.getClass()))
 				.doOnComplete(() -> log.debug("Init for {} complete", handler.getClass()))
 				.andThen(handler.syncIndices(optPattern)
-					.doOnSubscribe(ignore -> log.debug("Syncing for {}", handler.getClass()))), 1);
+					.doOnSubscribe(ignore -> log.debug("Syncing for {}", handler.getClass())))), 1);
 	}
 
 	/**

@@ -45,6 +45,8 @@ startInReadOnly: false
 versionPurgeMaxBatchSize: 10
 migrationMaxBatchSize: 50
 migrationTriggerInterval: 60000
+tracingMaxBatchSpans: 1000
+tracingDetailedBatches: 5
 serveOpenApi: true
 pluginUseHttp2: false
 storageOptions:

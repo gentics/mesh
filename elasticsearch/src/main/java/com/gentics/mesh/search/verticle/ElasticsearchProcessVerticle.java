@@ -9,7 +9,9 @@ import static com.gentics.mesh.search.verticle.eventhandler.RxUtil.retryWithDela
 import static com.gentics.mesh.search.verticle.eventhandler.Util.logElasticSearchError;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -19,6 +21,7 @@ import java.util.stream.Collectors;
 
 import javax.inject.Inject;
 
+import com.gentics.mesh.core.data.search.request.BulkRequest;
 import com.gentics.mesh.core.data.search.request.SearchRequest;
 import com.gentics.mesh.core.rest.MeshEvent;
 import com.gentics.mesh.core.rest.event.MeshEventModel;
@@ -33,7 +36,15 @@ import com.gentics.mesh.search.impl.ElasticsearchResponseErrorStreamable;
 import com.gentics.mesh.search.verticle.bulk.BulkOperator;
 import com.gentics.mesh.search.verticle.eventhandler.MainEventHandler;
 import com.gentics.mesh.search.verticle.eventhandler.SyncEventHandler;
+import com.gentics.mesh.tracing.MeshTracing;
+import com.google.common.collect.MapMaker;
 
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import io.reactivex.Completable;
 import io.reactivex.Flowable;
 import io.reactivex.Observable;
@@ -68,6 +79,16 @@ import io.vertx.reactivex.core.eventbus.MessageConsumer;
 public class ElasticsearchProcessVerticle extends AbstractVerticle {
 	private static final Logger log = LoggerFactory.getLogger(ElasticsearchProcessVerticle.class);
 
+	/**
+	 * Span attribute of the search bulk span: the number of requests in the bulk
+	 */
+	private static final AttributeKey<Long> BULK_REQUESTS = AttributeKey.longKey("mesh.search.requests");
+
+	/**
+	 * Span attribute of the search bulk span: the length of the bulk in bytes
+	 */
+	private static final AttributeKey<Long> BULK_BYTES = AttributeKey.longKey("mesh.search.bytes");
+
 	private final MainEventHandler mainEventhandler;
 	private final SearchProvider searchProvider;
 	private final IdleChecker idleChecker;
@@ -83,6 +104,12 @@ public class ElasticsearchProcessVerticle extends AbstractVerticle {
 	private final AtomicBoolean stopped = new AtomicBoolean(false);
 	private final BehaviorSubject<Boolean> elasticsearchAvailable = BehaviorSubject.createDefault(true);
 	private final AtomicBoolean waitForSync = new AtomicBoolean(false);
+
+	/**
+	 * Span contexts of the events, from which the requests were generated (weak keys, compared by identity). Used for the
+	 * links of the search bulk spans.
+	 */
+	private final Map<SearchRequest, SpanContext> requestLinks = new MapMaker().weakKeys().makeMap();
 
 	@Inject
 	public ElasticsearchProcessVerticle(MainEventHandler mainEventhandler,
@@ -126,7 +153,7 @@ public class ElasticsearchProcessVerticle extends AbstractVerticle {
 						.subscribe(ignore -> {
 							waitForSync.set(false);
 							log.trace("Received event message on address {}:\n{}", message.address(), message.body());
-							requests.onNext(new MessageEvent(event, MeshEventModel.fromMessage(message)));
+							requests.onNext(new MessageEvent(event, MeshEventModel.fromMessage(message), MeshTracing.extract(message.headers())));
 						});
 				}
 			}))
@@ -289,14 +316,29 @@ public class ElasticsearchProcessVerticle extends AbstractVerticle {
 	 * @return
 	 */
 	private Flowable<SearchRequest> sendRequest(SearchRequest request) {
-		return stopped.get()
-			? Flowable.empty()
-			: request.execute(searchProvider)
+		if (stopped.get()) {
+			return Flowable.empty();
+		}
+		// A bulk with requests generated from events gets a trace of its own, linked to the traces, which sent the events.
+		// Everything else is sent without a trace context, so that it does not continue the context of a previous request.
+		Span span = startBulkSpan(request);
+		Context context = span != null ? Context.root().with(span) : Context.root();
+		Completable execute = Completable.wrap(observer -> {
+			try (Scope scope = context.makeCurrent()) {
+				request.execute(searchProvider).subscribe(observer);
+			}
+		});
+		return execute
 				.doOnSubscribe(ignore -> {
 					log.trace("Sending request to Elasticsearch:\n{}", request);
 				})
 				.doOnComplete(() -> log.trace("Request completed"))
-				.doOnError(err -> logElasticSearchError(err, () -> log.error("Error for request:\n" + request.toString(), err)))
+				.doOnError(err -> {
+					if (span != null) {
+						MeshTracing.recordError(span, err);
+					}
+					logElasticSearchError(err, () -> log.error("Error for request:\n" + request.toString(), err));
+				})
 				.andThen(Flowable.just(request))
 				.onErrorResumeNext(ignoreDeleteOnMissingIndexError(request))
 				.onErrorResumeNext(this::syncIndices)
@@ -307,7 +349,37 @@ public class ElasticsearchProcessVerticle extends AbstractVerticle {
 				.doFinally(() -> {
 					log.debug("Request: {}", request);
 					idleChecker.addAndGetRequests(-request.requestCount());
+					if (span != null) {
+						span.end();
+					}
 				});
+	}
+
+	/**
+	 * Start the span for sending the given request, if it is a bulk containing requests generated from events, which
+	 * carried a sampled trace context
+	 *
+	 * @param request
+	 * @return span or null
+	 */
+	private Span startBulkSpan(SearchRequest request) {
+		requestLinks.remove(request);
+		if (!(request instanceof BulkRequest)) {
+			return null;
+		}
+		BulkRequest bulk = (BulkRequest) request;
+		List<SpanContext> links = new ArrayList<>();
+		for (SearchRequest bulked : bulk.getRequests()) {
+			SpanContext link = requestLinks.remove(bulked);
+			if (link != null && link.isSampled()) {
+				links.add(link);
+			}
+		}
+		if (links.isEmpty()) {
+			return null;
+		}
+		return MeshTracing.startBackgroundSpan("Search bulk",
+			Attributes.of(BULK_REQUESTS, (long) bulk.requestCount(), BULK_BYTES, bulk.bulkLength()), links);
 	}
 
 	/**
@@ -387,10 +459,16 @@ public class ElasticsearchProcessVerticle extends AbstractVerticle {
 			return Flowable.empty();
 		}
 		try {
-			return this.mainEventhandler.handle(messageEvent)
+			// the requests are generated without a trace context (not in the context of the request, which sent the
+			// previous request to Elasticsearch)
+			return MeshTracing.withContext(this.mainEventhandler.handle(messageEvent), Context.root())
 				.doOnNext(request -> {
 					log.trace("Request:\n{}", request);
 					idleChecker.addAndGetRequests(request.requestCount());
+					// the requests of an index sync are not linked: the sync has a trace of its own, which links to its trigger
+					if (messageEvent.link.isValid() && messageEvent.event != INDEX_SYNC_REQUEST) {
+						requestLinks.put(request, messageEvent.link);
+					}
 				})
 				.retryWhen(retryWithDelay(
 					Duration.ofMillis(options.getRetryInterval()),

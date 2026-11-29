@@ -5,6 +5,7 @@ import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.etc.config.search.ElasticSearchOptions;
 import com.gentics.mesh.event.MeshEventSender;
 import com.gentics.mesh.parameter.ParameterProviderContext;
+import com.gentics.mesh.tracing.MeshTracing;
 import io.reactivex.Completable;
 
 public class SearchWaitUtilImpl implements SearchWaitUtil {
@@ -50,12 +51,12 @@ public class SearchWaitUtilImpl implements SearchWaitUtil {
 	 * @return A completable which resolves when elasticsearch is idle.
 	 */
 	public Completable waitForIdle() {
-		return meshEventSender.isSearchIdle().flatMapCompletable(isIdle -> {
+		return MeshTracing.traceCompletable("Wait for search idle", meshEventSender.isSearchIdle().flatMapCompletable(isIdle -> {
 			if (isIdle) {
 				return Completable.complete();
 			}
 			meshEventSender.flushSearch();
 			return meshEventSender.waitForEvent(MeshEvent.SEARCH_IDLE);
-		}).andThen(meshEventSender.refreshSearch());
+		}).andThen(meshEventSender.refreshSearch()));
 	}
 }

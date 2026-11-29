@@ -13,6 +13,7 @@ import javax.naming.InvalidNameException;
 import com.gentics.mesh.core.data.project.HibProject;
 import com.gentics.mesh.core.db.Database;
 import com.gentics.mesh.shared.SharedKeys;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import io.vertx.core.Vertx;
 import org.slf4j.Logger;
@@ -68,18 +69,22 @@ public class ProjectsRouterImpl implements ProjectsRouter {
 			projectRouters.put(name, projectRouter);
 			log.info("Added project router {" + name + "}");
 
-			projectRouter.route().blockingHandler(ctx -> {
+			projectRouter.route().handler(MeshTracing.blockingHandler(ctx -> {
+				if (MeshTracing.requestSpan(ctx).isRecording()) {
+					// Route of requests, which do not reach an endpoint route (which sets the full, longer route)
+					MeshTracing.updateRoute(ctx, MeshTracing.API_ROUTE + "/:project");
+				}
 				Database db = (Database) apiRouter.getRoot().getStorage().getDb();
-				HibProject project = db.tx(tx -> {
+				HibProject project = MeshTracing.inSpan("Load project", () -> db.tx(tx -> {
 					return tx.projectDao().findByName(name);
-				});
+				}));
 				if (project == null) {
 					ctx.fail(error(NOT_FOUND, "project_not_found", name));
 					return;
 				}
 				ctx.put(SharedKeys.PROJECT_CONTEXT_KEY, project);
 				ctx.next();
-			}, false);
+			}, false));
 			// Note: the end slash in the subrouter mount point is important, otherwise the subrouter for e.g. /project
 			// (for a project named "project") would also match for the route /projects, which will cause problems,
 			// if the project "project" is deleted

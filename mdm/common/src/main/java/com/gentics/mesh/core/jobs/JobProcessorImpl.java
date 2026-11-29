@@ -18,7 +18,10 @@ import com.gentics.mesh.core.data.job.HibJob;
 import com.gentics.mesh.core.db.CommonTx;
 import com.gentics.mesh.core.db.Database;
 import com.gentics.mesh.core.rest.job.JobType;
+import com.gentics.mesh.tracing.MeshTracing;
 
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.Span;
 import io.reactivex.Completable;
 import io.reactivex.CompletableSource;
 import org.slf4j.Logger;
@@ -71,7 +74,8 @@ public class JobProcessorImpl implements JobProcessor {
 	}
 
 	private Completable process(HibJob job) {
-		return Completable.defer(() -> {
+		// each job is traced in a trace of its own (the span is named after the type, once it is known)
+		return MeshTracing.traceBackground("Job", Attributes.of(MeshTracing.JOB_UUID, job.getUuid()), Completable.defer(() -> {
 			HibJob startedJob = db.tx(() -> {
 				log.info("Processing job {" + job.getUuid() + "}");
 				job.setStartTimestamp();
@@ -81,7 +85,7 @@ public class JobProcessorImpl implements JobProcessor {
 			});
 
 			return processTask(startedJob);
-		});
+		}));
 	}
 
 	private CompletableSource processTask(HibJob job) {
@@ -93,6 +97,7 @@ public class JobProcessorImpl implements JobProcessor {
 
 			return type;
 		});
+		Span.current().updateName("Job " + jobType.name()).setAttribute(MeshTracing.JOB_TYPE, jobType.name());
 
 		SingleJobProcessor jobProcessor = jobProcessors.get(jobType);
 		if (jobProcessor == null) {

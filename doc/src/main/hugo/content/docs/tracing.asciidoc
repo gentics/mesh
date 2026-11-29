@@ -1,0 +1,174 @@
+---
+title: Tracing
+---
+
+include::content/docs/variables.adoc-include[]
+
+Gentics Mesh can be traced with the https://opentelemetry.io/docs/zero-code/java/agent/[OpenTelemetry Java agent]. The Gentics Mesh image contains the agent (`/mesh/opentelemetry-javaagent.jar`, version 2.27.0) and an extension for it (`/mesh/opentelemetry-mesh-extension.jar`) with the sampler `gentics_mesh`, which decides what is traced.
+
+Tracing is off as long as the agent is not loaded. Without the agent, Gentics Mesh behaves as before: no spans are created and no `X-Trace-Id` header is returned.
+
+== Enabling tracing
+
+Load the agent with the JVM option `-javaagent:/mesh/opentelemetry-javaagent.jar` (e.g. in `JDK_JAVA_OPTIONS`) and configure the agent with its environment variables, at least the OTLP endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`) and the service name (`OTEL_SERVICE_NAME`). The Helm chart does this with the values of the `otel` block (`otel.enabled`, `otel.endpoint`, ...), see the comments in its `values.yaml`.
+
+The image sets these defaults, which are only read by the agent:
+
+[options="header"]
+|===
+| Environment variable | Value in the image | Purpose
+| `OTEL_JAVAAGENT_EXTENSIONS` | `/mesh/opentelemetry-mesh-extension.jar` | Loads the Mesh extension
+| `OTEL_TRACES_SAMPLER` | `gentics_mesh` | The sampler of the extension (see <<_what_is_traced>>)
+| `OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS` | `X-Request-Id` | Records the request header `X-Request-Id` on the request span
+| `OTEL_INSTRUMENTATION_HIBERNATE_ENABLED` | `false` | Switches off the agent's Hibernate spans (mostly cache hits); the JDBC spans of the database statements remain
+|===
+
+All of them can be overridden with environment variables (`extraEnv` in the Helm chart).
+
+== What is traced
+
+The sampler `gentics_mesh` samples:
+
+* every incoming HTTP request on the main port (`8080`/`8443`), except
+** the health endpoints `/api/v1/health/*` and `/api/v2/health/*`,
+** the event bus bridge `/api/v1/eventbus*` and `/api/v2/eventbus*` (including its websocket),
+** the paths of the monitoring server (`/api/v{1,2}/metrics`, `/status`, `/versions`, `/cluster/status`); the monitoring server itself is not traced at all;
+** requests, which the caller excluded from tracing (see <<_continuing_the_callers_trace>>);
+* the background work, which Gentics Mesh marks as such (see <<_background_traces>>).
+
+Everything else, which would start a trace of its own, is dropped, e.g. database access of timers or during the startup. Spans inside a sampled request or background trace are sampled with it.
+
+=== Requests
+
+Each request produces one trace with the request span (kind `SERVER`) as root. It is named after the method and the route template, in which the API version is `:apiversion` and the project name is `:project`, e.g.
+
+* `GET /api/:apiversion/users`
+* `GET /api/:apiversion/:project/nodes/:nodeUuid`
+* `POST /api/:apiversion/:project/nodes/:nodeUuid/binary/:fieldName`
+
+The route template is also the span attribute `http.route`. Requests to `/api/v1` and `/api/v2` share the route name; the attribute `url.path` contains the actual path.
+
+The request span has these attributes in addition to the ones of the agent:
+
+[options="header"]
+|===
+| Attribute | Content
+| `user.id` | UUID of the authenticated user. Not set for the `anonymous` user.
+| `http.request.header.x-request-id` | The request header `X-Request-Id` (a string array), if it was sent
+| `mesh.job.uuid` | UUIDs of the jobs, which the request enqueued (a string array), e.g. the schema migrations of a schema update
+| `mesh.index_sync` | `true` for the request, which invoked a full search index sync
+|===
+
+Failed requests (status 5xx) have the error status, and the exception is recorded on the request span.
+
+The time a request spends without database or HTTP calls is covered by these spans (kind `INTERNAL`):
+
+[options="header"]
+|===
+| Span | Covers | Attributes
+| `Authenticate` | Loading the user of the request | `mesh.auth.method` (`jwt` or `anonymous`)
+| `Load project` | Loading the project of a project request |
+| `Worker queue` | Waiting for a worker thread | `mesh.worker.ordered` (whether the handler is ordered)
+| `Wait for write lock` | Waiting for the global write lock (only with `synchronizeWrites`) | `mesh.write_lock.timeout` (on timeout)
+| `Transaction` | A database transaction, including getting a connection and retries | `mesh.tx.retries`; an event `retry` per retry
+| `Wait for search idle` | Waiting until the search index is up to date (e.g. search requests with `wait=true`) |
+| `Transform to REST` | Transforming the loaded data into the response model |
+| `Send response` | Serializing and sending the response |
+| `Resize image` | Resizing an image |
+| `Hash upload` | Hashing an uploaded file |
+| `Process upload` | Processing an uploaded file (e.g. extracting metadata) |
+| `Dispatch events` | Sending the events of a change after the transaction | `mesh.events.count`
+|===
+
+[[_background_traces]]
+=== Background work
+
+Background work gets traces of its own. Their root spans have the attribute `mesh.background=true` and no parent. Timers without work (e.g. the job trigger or the index check finding no difference) are not traced.
+
+[options="header"]
+|===
+| Root span | Work | Attributes
+| `Job <type>`, e.g. `Job schema`, `Job branch` | One job (migrations, version purges, consistency checks, image cache jobs) | `mesh.job.uuid` (string), `mesh.job.type`; totals `mesh.batch.count`, `mesh.batch.items`, `mesh.batch.errors`
+| `Index sync` | A full search index sync | Linked to the request, which invoked the sync (`POST /api/v2/search/sync`)
+| `Search bulk` | A bulk request to Elasticsearch with the index changes caused by requests or jobs | `mesh.search.requests`, `mesh.search.bytes`; linked to the spans, whose events caused the changes (at most 128 links)
+| `Binary check` | A run of the binary check with binaries to check | `mesh.binary_check.binaries`
+|===
+
+Inside these traces:
+
+* `Index sync <type>` (child of `Index sync`): the sync of one index type, e.g. `Index sync node`.
+* `Migration batch` (in a migration job) and `Index sync bucket` (in an index sync): one batch of a migration or one bucket of the sync, with `mesh.batch.items`; the sync buckets also have `mesh.sync.inserts`, `mesh.sync.updates` and `mesh.sync.deletes`.
+* `Migration batches` and `Index sync buckets`: summary spans for the batches beyond the limit (see <<_trace_size>>), with `mesh.batch.count`.
+
+Bulk requests to Elasticsearch, which only contain documents of a full index sync, are not traced as `Search bulk`; the `Index sync` trace contains the buckets with their counts instead.
+
+==== Finding the job of a request
+
+A job is not part of the trace of the request, which enqueued it. Both carry the job UUID in the attribute `mesh.job.uuid`: on the request span it is a string array with all jobs the request enqueued, on the job's root span it is a string. Search the job's trace with the UUID from the request span, e.g. with TraceQL in Grafana Tempo: `{ span.mesh.job.uuid = "<job uuid>" && span.mesh.background = true }`.
+
+[[_trace_size]]
+=== Trace size of migrations and index syncs
+
+A migration of many nodes or a full index sync of a large database would produce very large traces. Gentics Mesh limits them per job or sync:
+
+* only the first batches get child spans (transactions, database statements, requests to Elasticsearch); the work of the other batches is not traced;
+* at most a maximum number of batch spans is created; the remaining batches are summarized in one span per 100 batches.
+
+[options="header"]
+|===
+| Setting (`mesh.yml`) | Environment variable | Default | Meaning
+| `tracingDetailedBatches` | `MESH_TRACING_DETAILED_BATCHES` | `5` | Number of batches per job or sync, which are traced with their child spans
+| `tracingMaxBatchSpans` | `MESH_TRACING_MAX_BATCH_SPANS` | `1000` | Maximum number of batch spans per job or sync
+|===
+
+== Tracing across components
+
+=== Continuing the caller's trace
+
+Gentics Mesh accepts the https://www.w3.org/TR/trace-context/[W3C Trace Context] headers `traceparent` and `tracestate`. A request with a `traceparent` header becomes part of the caller's trace: the request span has the caller's span as parent and the caller's trace ID. Clients traced with OpenTelemetry (e.g. other Gentics components with the agent) send the header automatically.
+
+Gentics Mesh makes its own sampling decision for such requests: the sampled flag of the caller's `traceparent` is ignored, so that requests of callers, which do not record their own work, are traced as well, under the caller's trace ID.
+
+Exception: a request whose `traceparent` is not sampled and whose `tracestate` contains the entry `gentics=excluded` is not traced. With this entry, a caller marks a request, which it excluded from tracing on purpose, e.g. Gentics Portal | Java for availability checks of the Blackbox exporter, health checks and static files. Requests of callers, which do not record their own work, but send no such entry, are traced as described above.
+
+=== `X-Trace-Id`
+
+Every traced response has the header `X-Trace-Id` with the trace ID (32 hexadecimal characters), also responses with an error status and "not found" responses. Requests which are not traced (e.g. the health endpoints) get no `X-Trace-Id`. Use the trace ID to find the trace of a request in the tracing backend.
+
+=== Browser clients (CORS)
+
+If CORS is enabled (`httpServer.enableCors`), browsers may send `traceparent` and `tracestate` (they are allowed request headers) and may read `X-Trace-Id` (it is an exposed response header).
+
+NOTE: Gentics Mesh accepts the trace context of any client, also from the internet. Limit the trace volume in the OpenTelemetry Collector, if needed.
+
+=== Clients without tracing
+
+Clients which are not traced can send the header `X-Request-Id` with an ID of their own. It is recorded on the request span as `http.request.header.x-request-id`, so the trace can be found with that ID.
+
+== Logging
+
+With the agent, the log lines contain the trace ID, if the log pattern contains it. The default logging configuration adds ` trace_id=<trace ID>` after the logger name, while a traced request or background run is handled (and nothing otherwise or without the agent):
+
+[source,xml]
+----
+<pattern>%d{HH:mm:ss.SSS} [%meshName] %-5level [%thread] [%logger{20}]%replace( trace_id=%X{trace_id}:%X{trace_flags}){' trace_id=(:|[0-9a-f]*:[0-9a-f][02468ace])$|:([0-9a-f][13579bdf])?$', ''} - %msg%n</pattern>
+----
+
+The agent also exports the log records over OTLP with their trace context (`OTEL_LOGS_EXPORTER`, default `otlp`).
+
+The agent puts a trace ID into the log context for every request, also for requests, which the sampler drops (e.g. `GET /api/v2/health/ready`). Only the trace flags (`trace_flags`) tell them apart: the sampled bit (`01`) is only set for traced requests. The default pattern leaves the trace ID out, when that bit is not set. The log records exported over OTLP carry the trace context of those requests nevertheless, so following their trace ID in Grafana leads to "trace not found".
+
+An existing `config/logback.xml` is not changed by an update of Gentics Mesh (the default is only written, if the file is missing). To get the trace ID into the log lines of an existing installation, change the pattern as shown above. See link:{{< relref "logging.asciidoc" >}}[Logging].
+
+== Changing the sampler
+
+The sampler can be replaced with any sampler of the agent, e.g. to trace everything (`OTEL_TRACES_SAMPLER=parentbased_always_on`) or nothing (`OTEL_TRACES_SAMPLER=always_off`). In the Helm chart, set the variable in `extraEnv`:
+
+[source,yaml]
+----
+extraEnv:
+  - name: OTEL_TRACES_SAMPLER
+    value: "always_off"
+----
+
+Without the sampler `gentics_mesh`, the excluded requests (e.g. health checks) and the database access of timers are traced as well.
