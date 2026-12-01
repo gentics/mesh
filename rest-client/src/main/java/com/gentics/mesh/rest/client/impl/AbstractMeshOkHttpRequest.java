@@ -131,8 +131,12 @@ public abstract class AbstractMeshOkHttpRequest<R> implements MeshRequest<R> {
 		return client.newCall(createRequest());
 	}
 
+	protected R mapResponse(Response response) throws IOException, MeshRestClientMessageException {
+		return mapResponse(response, false);
+	}
+
 	@SuppressWarnings("unchecked")
-	private R mapResponse(Response response) throws IOException, MeshRestClientMessageException {
+	protected R mapResponse(Response response, boolean minifyJson) throws IOException, MeshRestClientMessageException {
 		throwOnError(response);
 
 		String contentType = response.header("Content-Type");
@@ -145,7 +149,7 @@ public abstract class AbstractMeshOkHttpRequest<R> implements MeshRequest<R> {
 		} else if (resultClass.isAssignableFrom(MeshWebrootResponse.class)) {
 			return (R) new OkHttpWebrootResponse(response);
 		} else if (resultClass.isAssignableFrom(MeshWebrootFieldResponse.class)) {
-			return (R) new OkHttpWebrootFieldResponse(response, false);
+			return (R) new OkHttpWebrootFieldResponse(response, minifyJson);
 		} else if (contentType != null && contentType.startsWith("application/json") && !resultClass.isAssignableFrom(String.class)) {
 			return JsonUtil.readValue(response.body().string(), resultClass);
 		} else if (resultClass.isAssignableFrom(String.class)) {
