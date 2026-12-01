@@ -54,6 +54,7 @@ import com.gentics.mesh.core.rest.schema.FieldSchema;
 import com.gentics.mesh.core.verticle.handler.HandlerUtilities;
 import com.gentics.mesh.core.verticle.handler.WriteLock;
 import com.gentics.mesh.etc.config.MeshOptions;
+import com.gentics.mesh.tracing.MeshTracing;
 import com.gentics.mesh.util.FileUtils;
 import com.gentics.mesh.util.NodeUtil;
 import com.gentics.mesh.util.RxUtil;
@@ -156,9 +157,9 @@ public class BinaryUploadHandlerImpl extends AbstractBinaryUploadHandler impleme
 		ctx.setUpload(ul);
 
 		// First process the upload data
-		hashUpload(ul).flatMap(hash -> {
-			return postProcessUpload(new BinaryDataProcessorContext(ac, nodeUuid, fieldName, ul, hash))
-				.toList()
+		MeshTracing.traceSingle("Hash upload", hashUpload(ul)).flatMap(hash -> {
+			return MeshTracing.traceSingle("Process upload", postProcessUpload(new BinaryDataProcessorContext(ac, nodeUuid, fieldName, ul, hash))
+				.toList())
 				.map(list -> Tuple.tuple(hash, list));
 		}).flatMap(modifierListAndHash -> {
 			String hash = modifierListAndHash.v1();
