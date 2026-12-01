@@ -7,6 +7,7 @@ import static io.netty.handler.codec.http.HttpResponseStatus.BAD_REQUEST;
 import static io.netty.handler.codec.http.HttpResponseStatus.INTERNAL_SERVER_ERROR;
 import static io.netty.handler.codec.http.HttpResponseStatus.OK;
 import static io.netty.handler.codec.http.HttpResponseStatus.SERVICE_UNAVAILABLE;
+import static io.netty.handler.codec.http.HttpResponseStatus.UNAUTHORIZED;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import com.gentics.elasticsearch.client.ElasticsearchClient;
 import com.gentics.elasticsearch.client.HttpErrorException;
 import com.gentics.elasticsearch.client.okhttp.RequestBuilder;
+import com.gentics.mesh.auth.handler.MeshAnonymousAuthHandler;
 import com.gentics.mesh.context.InternalActionContext;
 import com.gentics.mesh.core.action.DAOActions;
 import com.gentics.mesh.core.data.HibCoreElement;
@@ -153,6 +155,10 @@ public abstract class AbstractSearchHandler<T extends HibCoreElement<RM>, RM ext
 	public void rawQuery(InternalActionContext ac) {
 		if (searchProvider instanceof DevNullSearchProvider || searchProvider instanceof TrackingSearchProviderImpl) {
 			ac.fail(error(SERVICE_UNAVAILABLE, "search_error_no_elasticsearch_configured"));
+			return;
+		}
+		if (ac.getUser() == null || MeshAnonymousAuthHandler.ANONYMOUS_USERNAME.equals(ac.getUser().getUsername())) {
+			ac.fail(error(UNAUTHORIZED, "search_error_unauthorized_raw"));
 			return;
 		}
 
