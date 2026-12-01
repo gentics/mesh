@@ -1,0 +1,1 @@
+Mesh REST Client: Fixed a regression where the client would not refresh the authentication token for a request, even if a refresh was possible.
