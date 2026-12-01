@@ -180,20 +180,37 @@ ul.doc-toc h2 {
                     </li>
 
                     <li class="section">
-                        <h2><a href="support">Support</a></h2>
+                        <h2><a href="https://www.gentics.com/guides/latest/plugins/index.html">Plugins</a></h2>
                         <ul>
                             <li>
-                                <a href="support/#_professional_services">Professional Services</a>
+                                <a href="https://www.gentics.com/guides/latest/plugins/favorite-plugin/index.html">Favourites Plugin</a>
                             </li>
                             <li>
-                                <a href="support/#_release_cycle">Release Cycle</a>
+                                <a href="https://www.gentics.com/guides/latest/plugins/comment/index.html">Comments Plugin</a>
                             </li>
                             <li>
-                                <a href="commercial/long-term-support">Long-term Support</a>
+                                <a href="https://www.gentics.com/guides/latest/plugins/like-plugin/index.html">Likes Plugin</a>
+                            </li>
+                            <li>
+                                <a href="https://www.gentics.com/guides/latest/plugins/keycloak-plugin/index.html">Keycloak Plugin</a>
+                            </li>
+                            <li>
+                                <a href="https://www.gentics.com/guides/latest/plugins/mustread-plugin/index.html">Must Read Plugin</a>
+                            </li>
+                            <li>
+                                <a href="https://www.gentics.com/guides/latest/plugins/gcms-plugin/index.html">Gentics CMS Plugin</a>
+                            </li>
+                            <li>
+                                <a href="https://www.gentics.com/guides/latest/plugins/search-plugin/index.html">Search Plugin</a>
+                            </li>
+                            <li>
+                                <a href="https://www.gentics.com/guides/latest/plugins/export-plugin/index.html">Export Plugin</a>
+                            </li>
+                            <li>
+                                <a href="https://www.gentics.com/guides/latest/plugins/forms-plugin/index.html">Forms Plugin</a>
                             </li>
                         </ul>
                     </li>
-
                 </ul>
             </div>
             <div class="col-md-4">
@@ -331,6 +348,20 @@ ul.doc-toc h2 {
                         </ul>
                     </li>
 
+                    <li class="section">
+                        <h2><a href="support">Support</a></h2>
+                        <ul>
+                            <li>
+                                <a href="support/#_professional_services">Professional Services</a>
+                            </li>
+                            <li>
+                                <a href="support/#_release_cycle">Release Cycle</a>
+                            </li>
+                            <li>
+                                <a href="commercial/long-term-support">Long-term Support</a>
+                            </li>
+                </ul>
+                    </li>
                 </ul>
             </div>
             <div class="col-md-4">

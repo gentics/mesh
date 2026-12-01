@@ -260,10 +260,12 @@
 						<dependency>com.gentics.mesh:tests-mesh-service-metrics-prometheus</dependency>
 						<dependency>com.gentics.mesh:tests-mesh-hibernate</dependency>
 						<dependency>com.gentics.mesh:mesh-database-tests-common</dependency>
+						<dependency>com.gentics.mesh:mesh-performance-tests</dependency>
 					</dependenciesToScan>
 					<skip>${skip.oracle.tests}</skip>
 					<jvm>${env.JAVA_HOME}/bin/java</jvm>
 					<argLine>-Xms128m -Xmx512m
+						-XX:+ExitOnOutOfMemoryError
 						--add-opens=java.base/java.util=ALL-UNNAMED
 						${jacoco.env}
 					</argLine>

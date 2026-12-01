@@ -54,6 +54,8 @@ def helmRepository = helmRepositoryProd;
 def meshOssVersion = '';
 def helmVersion = null;
 def pluginModules = [':mesh-commercial-plugins-common', ':mesh-commercial-plugins-test-common', ':mesh-comment-plugin', ':mesh-export-plugin', ':mesh-forms-plugin', ':mesh-gcms-plugin', ':mesh-like-plugin', ':mesh-mustread-plugin', ':mesh-favorite-plugin', ':mesh-keycloak-plugin', ':mesh-search-plugin']
+// indices of the test splits that contain tests (empty splits are skipped and produce no jacoco stash)
+def nonEmptySplits = [];
 
 final def testPart(partName, current, branches) {
 	def partId = "split${partName}${current}"
@@ -113,7 +115,10 @@ final def testPart(partName, current, branches) {
 								if (!noHsqldb || !noMssql || !noOracle || !noPostgres || !noMariadb) {
 									// run Mesh tests
 									withEnv(["TESTCONTAINERS_RYUK_DISABLED=true", "MESH_CONSISTENCY_CHECKS=" + (Boolean.valueOf(params.consistencyChecks) ? "true" : "false"), "MAVEN_OPTS=-Xmx1g -XX:MaxMetaspaceSize=128m ", "MESH_REST_CLIENT_CLASS=" + (Boolean.valueOf(params.useOpenApiTestClient) ? "com.gentics.mesh.test.openapi.OpenAPIMeshRestClient" : "")]) {
-										sh ".jenkins/run-splits.sh includes-${postfix} ${jacoco} ${partName} ${partId}"
+										// abort a hanging split (e.g. a test JVM which does not terminate), so that it cannot block the whole job
+										timeout(time: 6, unit: 'HOURS') {
+											sh ".jenkins/run-splits.sh includes-${postfix} ${jacoco} ${partName} ${partId}"
+										}
 									}
 								} else {
 									echo "No database chosen for the tests!"
@@ -245,6 +250,12 @@ stage("Setup Build Environment") {
 							def branches = [:]
 							for (int i = 0; i < runs; i++) {
 								def current = i
+								def postfix = current <= 9 ? "0" + current : "" + current
+								if (readFile("includes-${postfix}").trim().isEmpty()) {
+									echo "Split ${postfix} contains no tests, skipping it"
+									continue
+								}
+								nonEmptySplits.add(current)
 								if (Boolean.valueOf(params.testMaria)) {
 									echo "MariaDB split.."
 									testPart("mariadb", current, branches)
@@ -265,6 +276,9 @@ stage("Setup Build Environment") {
 									echo "Postgres split.."
 									testPart("postgres", current, branches)
 								}
+							}
+							if (nonEmptySplits.isEmpty()) {
+								error "No test split contains any tests"
 							}
 							try {
 								parallel branches
@@ -512,7 +526,8 @@ stage("Setup Build Environment") {
 			stage ("Sonar") {
 				if (env.BUILD_SKIPPED != "true" && Boolean.valueOf(params.runTests) && Boolean.valueOf(params.runSonar)) {
 					if (!Boolean.valueOf(params.dontSplitTests)) {
-						for (int i = 0; i < runs; i++) {
+						for (int j = 0; j < nonEmptySplits.size(); j++) {
+							def i = nonEmptySplits[j]
 							echo "Invoking merge for " + i
 							unstash "jacoco" + i
 							sh "mvn jacoco:merge@merge-all-jacoco -Djacoco.skip.merge=false"

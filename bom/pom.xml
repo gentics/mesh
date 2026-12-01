@@ -781,6 +781,11 @@
 			</dependency>
 			<dependency>
 				<groupId>com.gentics.mesh</groupId>
+				<artifactId>mesh-performance-tests</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.gentics.mesh</groupId>
 				<artifactId>mesh-database-tests-common</artifactId>
 				<version>${project.version}</version>
 			</dependency>
