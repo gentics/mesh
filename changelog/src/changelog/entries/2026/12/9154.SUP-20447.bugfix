@@ -1,0 +1,1 @@
+Fixed the Docker images entrypoint script to start the server with @exec@ to make sure a container can be gracefully stopped.
