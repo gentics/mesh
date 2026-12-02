@@ -65,8 +65,27 @@ a {
     border-radius: 0;
     height: auto;
     min-height: 0;
-    padding: 16px 0;
+    padding: 24px 0;
     margin-bottom: 0;
+}
+
+// Infoportal header .container: 20px side padding (16px on mobile)
+.navbar > .container-fluid {
+    padding: 0 20px;
+
+    @media (max-width: 768px) {
+        padding: 0 16px;
+    }
+
+    // Bootstrap pulls the header 15px outwards below 768px
+    & > .navbar-header {
+        margin: 0;
+    }
+
+    .navbar-brand {
+        margin-left: 0;
+        padding: 0;
+    }
 }
 
 .navbar-header {
@@ -97,6 +116,7 @@ a {
     font-weight: 600;
     color: @ip-text-dark;
     white-space: nowrap;
+    line-height: 1.6;
     margin-top: 6px;
 
     // Infoportal hides the headline next to the logo on mobile
@@ -166,53 +186,99 @@ a {
     border-top-color: @ip-border;
 }
 
-// TOC sidebar (Infoportal side-nav look)
+// "On this page" TOC panel, like the right panel of the cms-oss guides
+// (cms-oss-doc/src/main/assets/stylesheets/overrides.style.css, .right-panel).
+// sidebar.js moves the Asciidoctor TOC into #sidebar and adds .has-toc.
 
-#sidebar {
+.right-panel {
+    display: none;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    flex: 0 0 @ip-side-nav-width;
+    width: @ip-side-nav-width;
     font-size: 13px;
+    background: #fff;
+    border-left: 1px solid @ip-border;
+    overflow-y: auto;
+    z-index: 90;
 
-    & > .nav {
-        a {
+    @media (min-width: @screen-lg-min) {
+        &.has-toc {
+            display: block;
+        }
+    }
+}
+
+.right-panel-content {
+    padding: 24px;
+}
+
+.panel-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: @ip-text-dark;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid @ip-border;
+}
+
+// overrides the old #sidebar rules of docs.less and Bootstrap .nav
+.right-panel #sidebar {
+    font-size: 13px;
+    max-height: none;
+    overflow: visible;
+
+    ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    & > .nav li {
+        border-left: 0;
+
+        a,
+        a:hover,
+        a:focus {
+            display: block;
+            padding: 6px 10px;
+            border: 0;
+            border-radius: 6px;
             color: @ip-text-medium;
             font-weight: 500;
-            padding: 6px 16px;
-            border-left: 3px solid transparent;
-
-            &:hover,
-            &:focus {
-                background: @ip-primary-lighter;
-                color: @ip-primary;
-                border-left-color: transparent;
-            }
+            line-height: 1.4;
         }
 
-        & > .active > a,
-        & > .active > a:hover {
+        a:hover,
+        a:focus {
+            background: @ip-primary-lighter;
+            color: @ip-primary;
+        }
+
+        // scrollspy: current section (same colours as the active side menu entry)
+        &.active > a,
+        &.active > a:hover {
             background: @ip-primary-light;
             color: @ip-primary;
             font-weight: 600;
-            border-left: 3px solid @ip-primary;
-            padding-left: 16px;
+        }
+    }
+
+    & > .nav .nav li {
+        a,
+        a:hover,
+        a:focus,
+        &:last-child a,
+        &:last-child a:hover {
+            padding: 6px 10px 6px 24px;
+            font-size: 12px;
+            font-weight: 400;
         }
 
-        .nav li {
-            border-left: 0;
-
-            a,
-            &:last-child a,
-            &:last-child a:hover {
-                padding: 5px 16px 5px 32px;
-                font-size: 12px;
-                font-weight: 400;
-            }
-
-            &.active a {
-                background: @ip-primary-light;
-                color: @ip-primary;
-                font-weight: 600;
-                border-left: 3px solid transparent;
-                padding-left: 32px;
-            }
+        &.active > a,
+        &.active > a:hover {
+            font-weight: 600;
         }
     }
 }
@@ -457,7 +523,7 @@ table.tableblock {
     &.important { .callout-type(#FEF0F0; #E53935; #B71C1C); }
 }
 
-// Docs layout: side menu (partial docs-menu.html) | content | "on this page" TOC
+// Docs layout: side menu (partial docs-menu.html) | content | "On this page" panel (.right-panel)
 
 @ip-side-nav-width: 280px;
 
@@ -473,18 +539,6 @@ table.tableblock {
     border-left: 1px solid @ip-border;
 }
 
-// TOC column stretches to the content height so the TOC can stick (replaces the Bootstrap affix)
-@media (min-width: @screen-lg-min) {
-    .docs-main > .row {
-        display: flex;
-    }
-}
-
-#sidebar {
-    position: sticky;
-    top: 20px;
-}
-
 // Side menu (values from the Infoportal side-nav)
 
 .docs-menu {
@@ -494,7 +548,6 @@ table.tableblock {
     top: 0;
     max-height: 100vh;
     overflow-y: auto;
-    padding: 12px 0;
     background: #fff;
 
     // always visible on desktop; Bootstrap collapse only acts on mobile
@@ -633,9 +686,15 @@ table.tableblock {
         }
     }
 
-    .navbar-toggle {
+    // Infoportal .mobile-menu-toggle
+    .navbar-toggle,
+    .navbar-default .navbar-toggle,
+    .navbar-default .navbar-toggle:hover,
+    .navbar-default .navbar-toggle:focus {
         margin: 0 0 0 auto;
+        padding: 8px;
         border: 0;
+        background: transparent;
 
         .icon-bar {
             width: 24px;
