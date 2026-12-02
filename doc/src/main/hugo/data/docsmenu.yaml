@@ -1,4 +1,5 @@
-# Docs navigation: rendered as the side menu on every docs page (partial docs-menu.html).
+# Docs navigation: rendered on every docs page inside the "Gentics Mesh" entry (docsmenu: true) of the
+# side menu tree in data/infoportalmenu.yaml (partials docs-menu.html, docs-menu-sections.html).
 # url: relative to /docs/, or absolute (/...), or external (http...).
 sections:
   - title: "Getting Started"

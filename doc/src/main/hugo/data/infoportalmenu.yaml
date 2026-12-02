@@ -1,0 +1,74 @@
+# Side menu tree of the Gentics Infoportal (partial docs-menu.html), copied from the side navigation of
+# https://www.gentics.com/cmp8/components/components (2026-12-02); root-relative Infoportal links made absolute.
+# The entry with "docsmenu: true" is the Gentics Mesh documentation: its children are the sections of
+# data/docsmenu.yaml, and the breadcrumb (partial docs-breadcrumb.html) is built from the path to it.
+# url: absolute (/...) or external (http...); entries without url are plain group headings.
+items:
+  - title: "Gentics Content Management Platform 8.x"
+    items:
+      - title: "Overview"
+        url: "https://www.gentics.com/cmp8/overview/overview"
+      - title: "Components Documentation"
+        url: "https://www.gentics.com/cmp8/components/components"
+        items:
+          - title: "Gentics Mesh"
+            url: "/docs/"
+            docsmenu: true
+      - title: "Operations"
+        items:
+          - title: "Docker"
+            url: "https://www.gentics.com/cmp8/operations/docker/overview"
+          - title: "Kubernetes"
+            url: "https://www.gentics.com/cmp8/operations/kubernetes/overview"
+          - title: "Linux"
+            url: "https://www.gentics.com/cmp8/operations/linux/overview"
+      - title: "Manual"
+        url: "https://manual.gentics.com"
+      - title: "Changelog"
+        url: "https://www.gentics.com/cmp/changelog"
+  - title: "Acta Nova Dialog Portal"
+    items:
+      - title: "Changelog"
+        url: "https://www.gentics.com/andp/changelog/"
+      - title: "Information"
+        items:
+          - title: "Business Partner Services"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/information/business-partner-services/business-partner-services"
+          - title: "Case Worker Portal"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/information/case-worker-portal/case-worker-portal"
+          - title: "Features"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/information/features/features"
+          - title: "GDPSC Multi Tenancy"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/information/mt/multi-tenancy"
+          - title: "Messages"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/information/messages/messages"
+          - title: "Native Apps"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/information/native-apps/native-apps"
+          - title: "Out-of-the-box Design"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/information/out-of-the-box-design/out-of-the-box-design"
+      - title: "Versions"
+        items:
+          - title: "Lifecycle"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/versions/lifecycle/lifecycle"
+          - title: "Roadmap"
+            url: "https://www.gentics.com/acta-nova-dialog-portal/versions/roadmap/roadmap"
+      - title: "Dependency Report"
+        url: "https://www.gentics.com/andp/sbom/8.6/dependency-report.html"
+      - title: "Documentation"
+        url: "https://www.gentics.com/guides/latest/andp/"
+      - title: "Sachbearbeiter Cockpit"
+        url: "https://www.gentics.com/acta-nova-dialog-portal/cockpit/sachbearbeiter-cockpit"
+  - title: "Standalone Products"
+    items:
+      - title: "Aloha Editor"
+        url: "https://www.alohaeditor.org/"
+      - title: "Gentics Mesh"
+        url: "https://www.gentics.com/mesh/docs/"
+  - title: "Previous Products"
+    items:
+      - title: "Gentics .Node"
+        url: "https://www.gentics.com/.Node/changelog/"
+      - title: "Gentics Content.Connector"
+        url: "https://github.com/gtxcontentconnector/contentconnector/wiki"
+      - title: "Gentics Mesh 2.x"
+        url: "https://www.gentics.com/mesh/docs-history/2.1/docs/"

@@ -1,12 +1,17 @@
 {{- /*
-  Breadcrumb like the Gentics Infoportal (https://www.gentics.com/infoportal), where Gentics Mesh is
-  listed under "Standalone Products":
-    Infoportal › Standalone Products › Gentics Mesh › <menu section of the page> › <page title>
+  Breadcrumb like the Gentics Infoportal (https://www.gentics.com/infoportal), following the side menu:
+    Infoportal › <path in data/infoportalmenu.yaml down to the docsmenu entry "Gentics Mesh">
+               › <menu section of the page> › <page title>
   The menu section comes from data/docsmenu.yaml; it is left out when the page is the section page.
   Param: the current page
 */ -}}
 {{- $cur := .RelPermalink -}}
 {{- $isIndex := eq .Kind "section" -}}
+{{- $p := newScratch -}}
+{{- partial "docs-menu-path.html" (dict "items" .Site.Data.infoportalmenu.items "path" (slice) "s" $p) -}}
+{{- $path := $p.Get "path" -}}
+{{- $last := sub (len $path) 1 -}}
+{{- $mesh := index $path $last -}}
 {{- $s := newScratch -}}
 {{- $found := newScratch -}}
 {{- if not $isIndex -}}
@@ -22,16 +27,24 @@
         <li class="breadcrumb-item">
             <a href="https://www.gentics.com/infoportal" class="breadcrumb-link">Infoportal</a>
         </li>
+        {{- range $i, $e := $path }}
+            {{- if lt $i $last }}
         <li class="breadcrumb-item">
-            <span>Standalone Products</span>
+            {{- if .url }}
+            {{ partial "docs-menu-link.html" (dict "entry" . "cur" "" "class" "breadcrumb-link") }}
+            {{- else }}
+            <span>{{ .title }}</span>
+            {{- end }}
         </li>
+            {{- end }}
+        {{- end }}
         {{- if $isIndex }}
         <li class="breadcrumb-item active" aria-current="page">
-            <span class="breadcrumb-current">Gentics Mesh</span>
+            <span class="breadcrumb-current">{{ $mesh.title }}</span>
         </li>
         {{- else }}
         <li class="breadcrumb-item">
-            <a href="/docs/" class="breadcrumb-link">Gentics Mesh</a>
+            {{ partial "docs-menu-link.html" (dict "entry" $mesh "cur" "" "class" "breadcrumb-link") }}
         </li>
         {{- with $found.Get "section" }}
             {{- $isSectionPage := false -}}

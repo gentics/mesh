@@ -1,0 +1,31 @@
+{{- /*
+  Renders one entry of the Infoportal menu tree (data/infoportalmenu.yaml) with its children.
+  Entries on the path to the Gentics Mesh documentation are opened. The entry with "docsmenu: true"
+  gets the docs menu sections (data/docsmenu.yaml) as children.
+  Params: dict "entry" <entry> "level" <depth, 0 = top> "open" <slice of "level:title" keys to open>
+               "cur" <RelPermalink of the current page> "sections" <docs menu sections>
+*/ -}}
+{{- $ctx := . -}}
+{{- $e := .entry -}}
+{{- $open := in .open (printf "%d:%s" .level $e.title) }}
+<li class="nav-item">
+{{- if or $e.items $e.docsmenu }}
+    <details{{ if $open }} open{{ end }}>
+        <summary class="nav-link">
+            {{- if $e.url }}{{ partial "docs-menu-link.html" (dict "entry" $e "cur" .cur "class" "nav-title") }}{{ else }}<span class="nav-title">{{ $e.title }}</span>{{ end -}}
+            <span class="nav-caret" aria-hidden="true">›</span>
+        </summary>
+        <ul class="nav-submenu">
+        {{- if $e.docsmenu }}
+            {{- partial "docs-menu-sections.html" (dict "sections" .sections "cur" .cur) }}
+        {{- else }}
+            {{- range $e.items }}
+            {{- partial "docs-menu-node.html" (dict "entry" . "level" (add $ctx.level 1) "open" $ctx.open "cur" $ctx.cur "sections" $ctx.sections) }}
+            {{- end }}
+        {{- end }}
+        </ul>
+    </details>
+{{- else }}
+    {{ partial "docs-menu-link.html" (dict "entry" $e "cur" .cur "class" "nav-link") }}
+{{- end }}
+</li>

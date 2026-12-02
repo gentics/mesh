@@ -1,0 +1,37 @@
+{{- /*
+  Docs menu sections from data/docsmenu.yaml, rendered inside the Gentics Mesh entry of the side menu.
+  The section containing the current page is opened and highlighted.
+  Params: dict "sections" <docs menu sections> "cur" <RelPermalink of the current page>
+*/ -}}
+{{- $cur := .cur -}}
+{{- $s := newScratch }}
+    {{- range .sections }}
+        {{- partial "docs-menu-active.html" (dict "section" . "cur" $cur "s" $s) -}}
+        {{- $active := $s.Get "active" }}
+        <li class="nav-item{{ if $active }} active{{ end }}">
+        {{- if .items }}
+            <details{{ if $active }} open{{ end }}>
+                <summary class="nav-link">
+                    {{- if .url }}{{ partial "docs-menu-link.html" (dict "entry" . "cur" $cur "class" "nav-title") }}{{ else }}<span class="nav-title">{{ .title }}</span>{{ end -}}
+                    <span class="nav-caret" aria-hidden="true">›</span>
+                </summary>
+                <ul class="nav-submenu">
+                {{- range .items }}
+                    <li class="nav-item">
+                        {{- partial "docs-menu-link.html" (dict "entry" . "cur" $cur "class" "nav-link") -}}
+                        {{- with .items }}
+                        <ul class="nav-submenu">
+                            {{- range . }}
+                            <li class="nav-item">{{ partial "docs-menu-link.html" (dict "entry" . "cur" $cur "class" "nav-link") }}</li>
+                            {{- end }}
+                        </ul>
+                        {{- end }}
+                    </li>
+                {{- end }}
+                </ul>
+            </details>
+        {{- else }}
+            {{ partial "docs-menu-link.html" (dict "entry" . "cur" $cur "class" "nav-link") }}
+        {{- end }}
+        </li>
+    {{- end }}

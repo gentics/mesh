@@ -553,16 +553,6 @@ table.tableblock {
         transform: rotate(90deg);
     }
 
-    // section of the current page
-    .nav-list > .nav-item.active > details > summary.nav-link,
-    .nav-list > .nav-item.active > a.nav-link {
-        background: @ip-primary-light;
-        color: @ip-primary;
-        font-weight: 600;
-        border-left: 3px solid @ip-primary;
-        padding-left: 13px;
-    }
-
     .nav-submenu .nav-link {
         display: block;
         padding-left: 40px;
@@ -570,9 +560,42 @@ table.tableblock {
         font-weight: 400;
     }
 
+    // entries with children keep the caret right-aligned
+    .nav-submenu summary.nav-link {
+        display: flex;
+    }
+
     .nav-submenu .nav-submenu .nav-link {
         padding-left: 52px;
         font-size: 11px;
+    }
+
+    // The Infoportal styles two submenu levels; the docs menu nested in the Infoportal tree
+    // (Gentics Mesh entry) goes deeper, so every further level is indented by another 12px.
+    .nav-submenu .nav-submenu .nav-submenu .nav-link {
+        padding-left: 64px;
+    }
+
+    .nav-submenu .nav-submenu .nav-submenu .nav-submenu .nav-link {
+        padding-left: 76px;
+    }
+
+    .nav-submenu .nav-submenu .nav-submenu .nav-submenu .nav-submenu .nav-link {
+        padding-left: 88px;
+    }
+
+    // docs menu section of the current page (Infoportal style for active submenu entries)
+    .nav-submenu .nav-item.active > details > summary.nav-link,
+    .nav-submenu .nav-item.active > a.nav-link {
+        background: @ip-primary-light;
+        color: @ip-primary;
+        font-weight: 600;
+    }
+
+    // the current page itself, also when it is an entry with children (e.g. Gentics Mesh on the docs index)
+    summary .nav-title.active {
+        color: @ip-primary;
+        font-weight: 600;
     }
 
     // the current page itself

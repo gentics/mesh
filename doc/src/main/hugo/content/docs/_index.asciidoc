@@ -4,23 +4,75 @@ title: Documentation
 
 // The docs side menu is rendered from data/docsmenu.yaml (theme partial docs-menu.html).
 // Add or change documentation links there.
+// Structure follows the Gentics guides start pages (e.g. https://www.gentics.com/guides/latest/andp/):
+// preamble, Contents, Related documentation.
 
-++++
-            <div id="preamble">
-                <div class="sectionbody">
-                    <div class="paragraph">
-                        <p>
-                        Gentics Mesh is a headless or API-first CMS. <br/>
-                        This is the right place for <a href="getting-started">getting started</a> using Gentics Mesh. 
-                            <ul>
-                                <li>The <a href="getting-started#_tldr">TL;DR</a> section will briefly explain everything you should know and what makes Gentics Mesh special.</li>
-                                <li>Our <a href="getting-started#_quickstart">Quickstart</a> guide will let you play with Gentics Mesh in seconds. No installation is required.</li>
-                                <li>You will find an overview of the <a href="building-blocks">core concepts</a>, a complete list of all <a href="features">features</a> and <a href="references">references</a> for available APIs, such as REST and GraphQL. </li>
-                                <li>To get you started, we have collected a set of samples for different <a href="platforms">platforms</a>, i.e. JavaScript, Java, GO, and PHP .
-                                <li>The <a href="administration-guide">administration guide</a>, will provide information on how to configure and run Gentics Mesh in your environment.</li>
-                            </ul>
-                        </p>
-                    </div>
-                </div>
-            </div>
-++++
+Gentics Mesh is a headless, API-first content management system. It is designed for developers: it stores
+all types of structured content and delivers it via its REST and GraphQL APIs, so that the same content can
+be reused across platforms – from the website to apps, smart devices, IoT and digital signage.
+
+Within the Gentics Content Management Platform (CMP), Gentics Mesh is the Content Repository. Editors create
+and maintain content in Gentics CMS, which publishes it into Gentics Mesh; the frontend portals – Gentics
+Portal | java and Gentics Portal | php – load the published content from Gentics Mesh via its REST API, and
+Keycloak provides authentication. This combination makes CMP a hybrid CMS: the editor-focused user interface
+of Gentics CMS together with the cross-platform capabilities of Gentics Mesh, in a single platform for all
+digital projects.
+
+Gentics Mesh is also part of the front office of the Acta Nova Dialog Portal, together with the Acta Nova
+Mesh plugin, and it can be used on its own as a standalone headless CMS.
+
+This documentation covers getting started, the core concepts, the features and APIs, and installing,
+configuring and operating Gentics Mesh. It describes the current Gentics Mesh version; the documentation of
+Gentics Mesh 2.x is available separately (see <<_related_documentation>>).
+
+== Contents
+
+* link:getting-started[Getting Started] – start here: a quickstart that needs no installation, and a TL;DR of
+what makes Gentics Mesh special.
+* link:api[API] – the reference of the REST API endpoints.
+* link:building-blocks[Building Blocks] – the core concepts: projects, nodes, schemas, micronodes and
+microschemas, tags and tag families, users, groups and roles.
+* link:administration-guide[Administration Guide] – software stack, running Gentics Mesh with the JAR file or
+Docker, installation directory, system requirements, configuration and environment variables, backup and
+recovery, changelogs and license.
+* link:performance[Performance Guide] – configuration, paging and contents.
+* link:contributing[Contributing] – the big picture, the domain model and the project structure.
+* Premium Features – the link:premium-features/cli[Mesh CLI], the link:premium-features/helm-chart[Helm Chart]
+for Kubernetes, and link:premium-features/premium-db[further SQL databases] as storage.
+* link:support[Support] – professional services, release cycle and long-term support.
+* link:features[Features] – content tree, pretty URLs, navigation menus, breadcrumbs, WebRoot paths, link
+resolving, image manipulation, file upload, multi-language, permissions, versioning, content branches,
+Elasticsearch, Content RAG, MCP server, preview handling, password recovery and schema migration.
+* link:deployment[Deployment] – deploying on AWS, Kubernetes, Docker and Linux.
+* link:platforms[Platforms & Clients] – clients and examples for JavaScript, Java, Go and PHP.
+* Guides – step-by-step guides: link:guides/mesh-api-intro[API introduction], React
+(link:guides/mesh-react[basics], link:guides/mesh-react-2[event handling]), link:guides/mesh-hugo[Hugo] and the
+link:guides/mesh-library-plugin[GraphQL library plugin].
+* link:plugin-system[Plugin System] – plugin development, plugin types and plugin migration.
+* link:references[References] – REST API (query parameters, examples), events, HTTP details (SSL, encoding,
+headers, CORS, ETag handling) and authentication (OAuth2, login, API tokens, anonymous access).
+* link:monitoring[Monitoring] – monitoring endpoints and metrics.
+* link:logging[Logging] – log levels and examples.
+* link:devops[DevOps] – a systemd service file and Apache and Nginx reverse proxy examples.
+* link:clustering[Clustering] – configuration, setup, node discovery, monitoring, FAQ and limitations.
+* link:security[Security] – API tokens, network security, database security and the vulnerability disclosure
+policy.
+* link:graphql[GraphQL] – the GraphQL API: filtering, permissions and limitations.
+
+== Related documentation
+
+* link:https://www.gentics.com/cmp8/overview/introduction[Gentics CMP introduction] – the guiding principles
+and the architecture of the hybrid platform.
+* link:https://www.gentics.com/cmp8/overview/communication-and-interfaces[Communication and interfaces] – how
+Gentics CMS, Gentics Mesh, Gentics Portal and Keycloak work together.
+* link:https://www.gentics.com/cmp8/overview/publish[Publishing content] – how Gentics CMS publishes into the
+Gentics Mesh Content Repository.
+* link:https://www.gentics.com/cmp8/components/components[CMP components documentation] – the documentation of
+all CMP components.
+* link:https://www.gentics.com/Content.Node/cmp8/guides/[Gentics CMS guides]
+* link:https://www.gentics.com/guides/latest/plugins/index.html[Mesh commercial plugins]
+* link:https://www.gentics.com/guides/latest/portal-java/index.html[Gentics Portal | java] and
+link:https://www.gentics.com/guides/latest/portal-php/index.html[Gentics Portal | php]
+* link:https://www.gentics.com/guides/latest/api-docs/index.html[Open API specifications of Gentics CMP]
+* link:changelog[Gentics Mesh changelog] and link:lts-changelog[long-term support changelog]
+* link:https://www.gentics.com/mesh/docs-history/2.1/docs/[Gentics Mesh 2.x documentation]

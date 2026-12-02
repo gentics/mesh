@@ -12,7 +12,9 @@
     {{ partial "docs-menu.html" . }}
     <div class="docs-main container-fluid docs-content">
         {{ partial "docs-breadcrumb.html" . }}
+    	<div class="sectionbody">
         {{ .Content }}
+        </div>
     </div>
 </div>
 {{end}}

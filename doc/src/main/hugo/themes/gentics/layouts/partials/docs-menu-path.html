@@ -1,0 +1,17 @@
+{{- /*
+  Finds the path of entries in the Infoportal menu tree (data/infoportalmenu.yaml) that leads to the
+  Gentics Mesh documentation entry (the one with "docsmenu: true"), including that entry.
+  Stores it in the given scratch, since partials cannot return values in Hugo 0.54.
+  Params: dict "items" <entries to search> "path" <entries above them> "s" <scratch>
+  Sets  "path": slice of entries from the top level down to the docsmenu entry
+*/ -}}
+{{- range .items -}}
+    {{- if not ($.s.Get "path") -}}
+        {{- $path := $.path | append . -}}
+        {{- if .docsmenu -}}
+            {{- $.s.Set "path" $path -}}
+        {{- else if .items -}}
+            {{- partial "docs-menu-path.html" (dict "items" .items "path" $path "s" $.s) -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
