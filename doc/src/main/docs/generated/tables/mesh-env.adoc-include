@@ -455,6 +455,9 @@
 | *MESH_VERTX_EVENT_POOL_SIZE*
 | Override the configured Vert.x event pool size.  _(vertxOptions.eventPoolSize)_
 
+| *MESH_VERTX_MAX_HEADER_SIZE*
+| Override the max http header size for all incoming requests.  _(vertxOptions.maxHeaderSize)_
+
 | *MESH_VERTX_ORDERED_BLOCKING_HANDLERS*
 | Override the configured Vert.x blocking handlers ordering setting.  _(vertxOptions.orderedBlockingHandlers)_
 

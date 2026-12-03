@@ -6,6 +6,15 @@ If you want to add changelog entries, create a new file in changelog/src/changel
 mvn -pl changelog install
 ////
 
+[[v3.2.18]]
+== 3.2.18 (03.12.2026)
+
+icon:plus[] It is now possible to configure the maximum HTTP-Header size, via `vertx.maxHeaderSize`.
+
+
+icon:check[] Core: Adding, removing or reordering fields in a schema update no longer drops the schema's `autoPurge` setting, which used to cause an additional schema version and node migration on the next identical update. In addition, pending migrations for the same schema or microschema and branch are now always executed in version order, so nodes no longer remain on an intermediate schema version.
+
+
 [[v3.2.17]]
 == 3.2.17 (12.11.2026)
 
