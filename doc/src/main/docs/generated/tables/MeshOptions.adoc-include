@@ -217,6 +217,11 @@
 | integer
 | Configure event pool size.
 
+| vertxOptions.maxHeaderSize
+| no
+| integer
+| Configure the max http header size for all incoming requests.
+
 | vertxOptions.orderedBlockingHandlers
 | no
 | boolean
