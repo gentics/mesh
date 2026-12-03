@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: Gentics Mesh REST API
-  version: 3.3.3
+  version: 3.3.4
 servers: []
 paths:
   /api/v2/schemas/{schemaUuid}:
@@ -941,7 +941,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "d265e083d013454883432999e6b39a87"
+                  "uuid" : "90815031f7104da6bdfce654cf19cf4a"
                 } ]
               }
       responses:
@@ -1929,7 +1929,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "a15b03ee319e4170bf4f8c70b66c76e3"
+                  "uuid" : "1222376e0dd84f078c5c639cb7f362f1"
                 } ]
               }
       responses:
@@ -5932,7 +5932,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "c153d2ca8df1455ea42f4f0285a99c00"
+                  "uuid" : "dbc3b79384b94cdca6a098490e857676"
                 } ]
               }
       responses:
@@ -7650,7 +7650,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MeshServerInfoModel"
               example:
-                meshVersion: 3.3.3
+                meshVersion: 3.3.4
                 meshNodeName: Reminiscent Tirtouga
                 databaseVendor: mariadb
                 databaseVersion: "10.7"
@@ -9169,7 +9169,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "bd40222c0f0a4b18a539072b2f7df4ac"
+                  "uuid" : "f50feb986b764c5ab33b0b3eafb9ae96"
                 } ]
               }
       responses:
@@ -9982,7 +9982,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "afd268b9bf99409aba8dad51cd797a59"
+                  "uuid" : "5ef52adddbe24f4dbb849557493a5449"
                 } ]
               }
       responses:
@@ -11309,7 +11309,7 @@ paths:
               $ref: "#/components/schemas/NameOrUUIDsRequest"
             example: |-
               {
-                "data" : [ "mesh_content", "c528af1ef977467f99dcfccaf55c3e48", "46db39a283a24ef5874dae3dc6cebbfe" ],
+                "data" : [ "mesh_content", "85114c7611c44bb4ab130989a87ce892", "cdf0d79c2ca44e2b9e0e358b09a98cb8" ],
                 "excluded" : false
               }
       responses:
@@ -11333,7 +11333,7 @@ paths:
               $ref: "#/components/schemas/NameOrUUIDsRequest"
             example: |-
               {
-                "data" : [ "mesh_content", "6fa19e1cd2444c04a2249ce25e0768cd", "05f3b4aa9cc84472b62d0be3b7766488" ],
+                "data" : [ "mesh_content", "a634ed843e3842d8b045eeae4e4306cf", "7d8b46d8b79d483bb7740e6369093065" ],
                 "excluded" : false
               }
       responses:
@@ -12784,7 +12784,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "fe7c920683e140da9c8f3dfd6ae3e786"
+                  "uuid" : "24b2112fb09a45cf9f6c861f216b2192"
                 } ]
               }
       responses:
@@ -13754,7 +13754,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "eda0a4fc8e5d4a0c81a226b06f3a76ed"
+                  "uuid" : "36751685453042c59ef7777b59ed6a27"
                 } ]
               }
       responses:
@@ -16015,7 +16015,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "e7bb775a06814238b3111ac2d013ca97"
+                  "uuid" : "237c7f19a10141269f81186af22bdf06"
                 } ]
               }
       responses:
@@ -16724,7 +16724,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "fa8fbd2ece634481a370a86ae69d3942"
+                  "uuid" : "4dbef331e21f465b8cba24aac66e4ada"
                 } ]
               }
       responses:
@@ -17618,7 +17618,7 @@ paths:
                 "exclusive" : true,
                 "ignore" : [ {
                   "name" : "admin",
-                  "uuid" : "6762c8c6f0a9413f84201537aec70331"
+                  "uuid" : "6beb17cdde69432c930befe07a828c37"
                 } ]
               }
       responses:
@@ -19137,11 +19137,11 @@ components:
                 type: number
                 format: double
                 nullable: false
+              size:
+                $ref: "#/components/schemas/Point"
               cacheKey:
                 type: string
                 nullable: false
-              size:
-                $ref: "#/components/schemas/Point"
               width:
                 type: string
                 description: Desired image width. Set to 'auto' to compute automatically
