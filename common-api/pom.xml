@@ -58,6 +58,15 @@
 			<groupId>commons-io</groupId>
 			<artifactId>commons-io</artifactId>
 		</dependency>
+		<!-- Tracing (bridged to the OpenTelemetry Java agent, no-op without the agent) -->
+		<dependency>
+			<groupId>io.opentelemetry</groupId>
+			<artifactId>opentelemetry-api</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.opentelemetry.instrumentation</groupId>
+			<artifactId>opentelemetry-instrumentation-api</artifactId>
+		</dependency>
 		<!-- Metrics -->
 		<dependency>
 			<groupId>io.vertx</groupId>

@@ -71,6 +71,7 @@ import com.gentics.mesh.search.index.BucketManager;
 import com.gentics.mesh.search.index.entry.AbstractIndexHandler;
 import com.gentics.mesh.search.index.metric.SyncMetersFactory;
 import com.gentics.mesh.search.verticle.eventhandler.MeshHelper;
+import com.gentics.mesh.tracing.BatchTracing;
 import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Streams;
@@ -431,11 +432,16 @@ public class NodeIndexHandlerImpl extends AbstractIndexHandler<HibNode> implemen
 				getClass().getName(), projectName, branchName, versionNumber, schemaName, typeName);
 		// Sync each bucket individually
 		Flowable<Bucket> buckets = bucketManager.getBuckets(getTotalCountFromGraph());
-		return buckets.flatMap(bucket -> {
-			log.debug("Handling sync of {} for project {}, branch {}, version {} of schema {}, type {}", bucket,
-					projectName, branchName, versionNumber, schemaName, typeName);
-			return diffAndSync(project, branch, version, type, bucket, indexPattern);
-		}, 1);
+		return Flowable.defer(() -> {
+			// with tracing, each bucket gets a span (with child spans only for the first buckets of the sync, see BatchTracing)
+			BatchTracing batches = new BatchTracing("Index sync bucket", "Index sync buckets", options.getTracingMaxBatchSpans(),
+				options.getTracingDetailedBatches());
+			return buckets.flatMap(bucket -> {
+				log.debug("Handling sync of {} for project {}, branch {}, version {} of schema {}, type {}", bucket,
+						projectName, branchName, versionNumber, schemaName, typeName);
+				return batches.trace(diffAndSync(project, branch, version, type, bucket, indexPattern));
+			}, 1).doFinally(batches::end);
+		});
 	}
 
 	private Flowable<SearchRequest> diffAndSync(HibProject project, HibBranch branch, HibSchemaVersion version, ContainerType type, Bucket bucket, Optional<Pattern> indexPattern) {
@@ -472,6 +478,10 @@ public class NodeIndexHandlerImpl extends AbstractIndexHandler<HibNode> implemen
 					log.debug("Pending insertions on {" + indexName + "}:" + needInsertionInES.size());
 					log.debug("Pending removals on {" + indexName + "}:" + needRemovalInES.size());
 					log.debug("Pending updates on {" + indexName + "}:" + needUpdateInEs.size());
+
+					BatchTracing.addToCurrent(SYNC_INSERTS, needInsertionInES.size());
+					BatchTracing.addToCurrent(SYNC_UPDATES, needUpdateInEs.size());
+					BatchTracing.addToCurrent(SYNC_DELETES, needRemovalInES.size());
 
 					meters.getInsertMeter().addPending(needInsertionInES.size());
 					meters.getDeleteMeter().addPending(needRemovalInES.size());
