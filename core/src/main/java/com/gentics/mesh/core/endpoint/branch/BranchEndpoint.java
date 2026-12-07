@@ -1,6 +1,7 @@
 package com.gentics.mesh.core.endpoint.branch;
 
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_CREATED;
+import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_DELETED;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_TAGGED;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_UNTAGGED;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_UPDATED;
@@ -67,6 +68,7 @@ public class BranchEndpoint extends RolePermissionHandlingProjectEndpoint {
 		addMicroschemaInfoHandler();
 		addReadHandler();
 		addUpdateHandler();
+		addDeleteHandler();
 		addNodeMigrationHandler();
 		addMicronodeMigrationHandler();
 		addTagsHandler();
@@ -185,6 +187,23 @@ public class BranchEndpoint extends RolePermissionHandlingProjectEndpoint {
 			InternalActionContext ac = wrap(rc);
 			crudHandler.handleReadList(ac);
 		}, false);
+	}
+
+	private void addDeleteHandler() {
+		InternalEndpointRoute endpoint = createRoute();
+		endpoint.path("/:branchUuid");
+		endpoint.addUriParameter("branchUuid", "Uuid of the branch", BRANCH_UUID);
+		endpoint.method(DELETE);
+		endpoint.produces(APPLICATION_JSON);
+		endpoint.description("Delete the branch and all contents, which are only used in this branch. "
+			+ "The latest branch, the last branch of the project and branches, which are the base of other branches, cannot be deleted.");
+		endpoint.exampleResponse(NO_CONTENT, "Branch was deleted.");
+		endpoint.events(BRANCH_DELETED);
+		endpoint.blockingHandler(rc -> {
+			InternalActionContext ac = wrap(rc);
+			String uuid = rc.request().getParam("branchUuid");
+			crudHandler.handleDelete(ac, uuid);
+		}, isOrderedBlockingHandlers());
 	}
 
 	private void addUpdateHandler() {

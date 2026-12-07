@@ -1503,6 +1503,14 @@ public class MeshLocalClientImpl implements MeshLocalClient {
 	}
 
 	@Override
+	public MeshRequest<EmptyResponse> deleteBranch(String projectName, String branchUuid) {
+		LocalActionContextImpl<EmptyResponse> ac = createContext(EmptyResponse.class);
+		ac.setProject(projectName);
+		branchCrudHandler.handleDelete(ac, branchUuid);
+		return new MeshLocalRequestImpl<>(ac.getFuture());
+	}
+
+	@Override
 	public MeshRequest<BranchInfoSchemaList> getBranchSchemaVersions(String projectName, String branchUuid, ParameterProvider... parameters) {
 		// TODO Auto-generated method stub
 		return null;

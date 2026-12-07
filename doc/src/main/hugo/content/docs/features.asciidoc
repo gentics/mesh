@@ -1685,7 +1685,7 @@ Permissions on a single or multiple nodes are applied via ```/:projectName/nodes
 
 Permissions on a single or multiple branches are applied via ```{apiLatest}/:projectName/branches/:uuid``` path and ```{apiLatest}/:projectName/branches``` path respectively.
 
-NOTE: Branches can not be deleted. Hence, permissions for deleting do not apply.
+NOTE: The ```delete``` permission on a branch is required to delete the branch.
 
 [caption=]
 .Role permissions on a specific branch and multiple branches
@@ -1915,7 +1915,16 @@ NOTE: It is note worthy that updating a schema and thus creating new schema vers
 
 === Deleting a project branch
 
-At the moment it is not possible to delete a branch.
+A branch can be deleted via a ```DELETE``` request to ```{apiLatest}/:projectName/branches/:uuid```.
+
+Deleting a branch will also delete all nodes, contents and taggings which are only used in this branch, as well as the search indices of the branch.
+Contents and nodes which are also used in other branches are not affected, so the version history of contents in other branches remains intact.
+
+The following branches cannot be deleted:
+
+* The latest branch of the project.
+* The last remaining branch of the project.
+* A branch which is the base branch of another branch.
 
 === Moving Nodes
 
