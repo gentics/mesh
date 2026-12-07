@@ -1463,6 +1463,16 @@ public class NodeDaoImpl extends AbstractHibRootDao<HibNode, NodeResponse, HibNo
 		nodeDeleteDao.deleteAllFromProject(project);
 	}
 
+	/**
+	 * Delete all the nodes and contents of the project, which are only related to the given branch. Contents shared with other branches are kept.
+	 *
+	 * @param project
+	 * @param branch
+	 */
+	public void deleteAllFromBranch(HibProject project, HibBranch branch) {
+		nodeDeleteDao.deleteRecursiveFromBranch(project.getBaseNode(), branch, true, true);
+	}
+
 	@Override
 	public void deleteFromBranch(HibNode node, InternalActionContext ac, HibBranch branch, boolean ignoreChecks) {
 		DeleteParameters parameters = ac.getDeleteParameters();

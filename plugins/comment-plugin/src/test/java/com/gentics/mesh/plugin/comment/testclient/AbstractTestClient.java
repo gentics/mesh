@@ -601,6 +601,11 @@ public abstract class AbstractTestClient implements MeshRestClient {
 	}
 
 	@Override
+	public MeshRequest<EmptyResponse> deleteBranch(String projectName, String branchUuid) {
+		throw new NotImplementedException();
+	}
+
+	@Override
 	public MeshRequest<BranchInfoSchemaList> getBranchSchemaVersions(String projectName, String branchUuid, ParameterProvider... parameters) {
 		throw new NotImplementedException();
 	}

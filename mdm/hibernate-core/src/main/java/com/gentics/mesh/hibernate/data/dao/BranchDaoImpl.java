@@ -1,7 +1,9 @@
 package com.gentics.mesh.hibernate.data.dao;
 
+import static com.gentics.mesh.core.rest.error.Errors.error;
 import static com.gentics.mesh.hibernate.util.HibernateUtil.firstOrNull;
 import static com.gentics.mesh.hibernate.util.HibernateUtil.inQueriesLimitForSplitting;
+import static io.netty.handler.codec.http.HttpResponseStatus.NOT_FOUND;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -100,6 +102,27 @@ public class BranchDaoImpl extends AbstractHibRootDao<HibBranch, BranchResponse,
 		findAll(root).forEach(branch -> branch.setPreviousBranch(null));
 
 		super.onRootDeleted(root);
+	}
+
+	@Override
+	public HibBranch deleteBranchContent(HibProject project, HibBranch branch) {
+		String uuid = branch.getUuid();
+
+		// tags of nodes in the branch
+		em().createQuery("delete from node_tag t where t.id.branchUUID = :branchuuid")
+				.setParameter("branchuuid", branch.getId())
+				.executeUpdate();
+
+		// nodes and contents, which are only used in the branch
+		HibernateTx.get().nodeDao().deleteAllFromBranch(project, branch);
+
+		// deleting the nodes clears the persistence context. Re-attach the branch, so that its deletion cascades to the schema version edges
+		HibBranch managed = em().find(HibBranchImpl.class, branch.getId());
+		// the branch was deleted concurrently
+		if (managed == null) {
+			throw error(NOT_FOUND, "object_not_found_for_uuid", uuid);
+		}
+		return managed;
 	}
 
 	@Override

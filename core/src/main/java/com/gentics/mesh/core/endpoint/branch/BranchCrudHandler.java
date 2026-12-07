@@ -19,8 +19,6 @@ import java.util.stream.Collectors;
 
 import javax.inject.Inject;
 
-import org.apache.commons.lang.NotImplementedException;
-
 import com.gentics.mesh.cli.BootstrapInitializer;
 import com.gentics.mesh.context.InternalActionContext;
 import com.gentics.mesh.core.action.BranchDAOActions;
@@ -71,11 +69,6 @@ public class BranchCrudHandler extends AbstractCrudHandler<HibBranch, BranchResp
 		super(db, utils, writeLock, branchActions);
 		this.boot = boot;
 		this.pageTransformer = pageTransformer;
-	}
-
-	@Override
-	public void handleDelete(InternalActionContext ac, String uuid) {
-		throw new NotImplementedException("Branch can't be deleted");
 	}
 
 	/**

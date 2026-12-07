@@ -1674,6 +1674,11 @@ public class OpenAPIMeshRestClient implements MeshRestClient {
 	}
 
 	@Override
+	public MeshRequest<EmptyResponse> deleteBranch(String projectName, String branchUuid) {
+		return new OpenAPIMeshRequestImpl<>(() -> api.apiV2ProjectBranchesBranchUuidDeleteWithHttpInfo(branchUuid, projectName), EmptyResponse.class);
+	}
+
+	@Override
 	public MeshRequest<BranchInfoSchemaList> getBranchSchemaVersions(String projectName, String branchUuid, ParameterProvider... parameters) {
 		return new OpenAPIMeshRequestImpl<>(() -> api.apiV2ProjectBranchesBranchUuidSchemasGetWithHttpInfo(branchUuid, projectName, 
 				findParameter(SortingParameters.SORT_BY_PARAMETER_KEY, parameters), 

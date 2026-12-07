@@ -75,6 +75,15 @@ public interface BranchClientMethods {
 	MeshRequest<BranchResponse> updateBranch(String projectName, String branchUuid, BranchUpdateRequest request, ParameterProvider... parameters);
 
 	/**
+	 * Delete the branch and all contents, which are only used in this branch.
+	 *
+	 * @param projectName
+	 * @param branchUuid
+	 * @return
+	 */
+	MeshRequest<EmptyResponse> deleteBranch(String projectName, String branchUuid);
+
+	/**
 	 * Get schema versions assigned to a branch.
 	 *
 	 * @param projectName
