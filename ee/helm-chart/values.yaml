@@ -415,7 +415,7 @@ mcpServer:
     ## Registry and repository are combined to "registry/repository:tag".
     ## global.imageRegistry (umbrella mirror override) takes precedence over registry.
     registry: docker.gentics.com
-    repository: gentics/mesh-enterprise/mcp-server
+    repository: gentics/mesh/mcp-server
     # tag: ""   # default: Chart.AppVersion
     pullPolicy: IfNotPresent
     # pullSecret: docker-gentics-com
@@ -578,7 +578,7 @@ contentRag:
     ## Registry and repository are combined to "registry/repository:tag".
     ## global.imageRegistry (umbrella mirror override) takes precedence over registry.
     registry: docker.gentics.com
-    repository: gentics/mesh-enterprise/content-rag
+    repository: gentics/mesh/content-rag
     # tag: ""   # default: Chart.AppVersion
     pullPolicy: IfNotPresent
     # pullSecret: docker-gentics-com
