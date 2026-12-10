@@ -244,9 +244,13 @@ Drei Stellen, jeweils analog zu den `mcp-server`-Zeilen:
   `TEI_URL`, `LLM_*`), Secrets über den üblichen Weg — nichts davon ins Image.
 
 Zu Health-Checks: der Service startet bewusst auch ohne erreichbares Elasticsearch, damit ein
-kurz nicht verfügbarer Cluster keine Absturzschleife auslöst. `/actuator/health` eignet sich
-deshalb als **Liveness**-Probe; eine Readiness-Probe, die erst bei erreichbarem Cluster grün
-wird, ist noch zu ergänzen. `/actuator/prometheus` ist bereits aktiv.
+kurz nicht verfügbarer Cluster keine Absturzschleife auslöst. Der Health-Contributor
+`elasticsearch` (`ElasticsearchHealthIndicator`, `GET /_cluster/health`: green/yellow → UP,
+red → OUT_OF_SERVICE, nicht erreichbar → DOWN) gehört deshalb nur in die **Readiness**-Gruppe
+(`management.endpoint.health.group.readiness.include=readinessState,elasticsearch`, so im
+Helm-Chart gesetzt). Als **Liveness**-Probe dient `/actuator/health/liveness`, nicht das
+Aggregat `/actuator/health` – das enthält den Elasticsearch-Contributor und ist ohne Cluster
+DOWN. `/actuator/prometheus` ist bereits aktiv.
 
 ### 5. Offen
 

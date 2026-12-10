@@ -88,6 +88,16 @@ public class ElasticsearchGateway {
     }
 
     /**
+     * Fragt den Cluster-Zustand ab ({@code GET /_cluster/health}).
+     *
+     * @return Antwort mit u. a. {@code cluster_name} und {@code status} (green/yellow/red)
+     * @throws EsException wenn der Cluster nicht erreichbar ist oder mit einem Fehler antwortet
+     */
+    public JsonNode clusterHealth() {
+        return perform(new Request("GET", "/_cluster/health"), "GET /_cluster/health", false);
+    }
+
+    /**
      * Legt ein Cluster-Objekt an oder aktualisiert es.
      *
      * @param path absoluter API-Pfad
