@@ -23,7 +23,8 @@ public class UnpublishCommentHandler extends AbstractCommentHandler {
 	@Override
 	public Completable handle(PluginContext context) {
 		Single<String> uuidSingle = ParameterUtil.getUuidFromPath(context, "uuid");
-		return uuidSingle.flatMapCompletable(uuid -> commentService.unpublishComment(uuid));
+		return uuidSingle.flatMapCompletable(uuid -> commentService.unpublishComment(uuid))
+			.doOnEvent(emptyResponseHandler(context));
 	}
 
 }

@@ -2,6 +2,7 @@ package com.gentics.mesh.plugin.comment;
 
 import com.gentics.mesh.plugin.comment.error.AnonymousNotAllowedError;
 import com.gentics.mesh.plugin.comment.error.InvalidEmailException;
+import com.gentics.mesh.plugin.comment.error.NotFoundException;
 import com.gentics.mesh.plugin.comment.model.EffectiveCommentSection;
 import com.gentics.mesh.plugin.comment.model.request.CreateCommentRequest;
 import com.gentics.mesh.plugin.comment.model.request.UpdateCommentRequest;
@@ -117,18 +118,20 @@ public class CommentServiceTest extends AbstractPluginTest {
 
 	@Test
 	public void testPublishComment() {
+		// the node is not a comment, so publishing it must be rejected
 		String uuid = UUIDUtil.randomUUID();
 		service.publishComment(uuid)
 			.test()
-			.assertComplete();
+			.assertError(NotFoundException.class);
 	}
 
 	@Test
 	public void testUnpublishComment() {
+		// the node is not a comment, so taking it offline must be rejected
 		String uuid = UUIDUtil.randomUUID();
 		service.unpublishComment(uuid)
 			.test()
-			.assertComplete();
+			.assertError(NotFoundException.class);
 	}
 
 }

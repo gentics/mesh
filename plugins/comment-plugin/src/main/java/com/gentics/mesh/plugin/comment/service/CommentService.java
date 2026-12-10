@@ -244,18 +244,40 @@ public class CommentService {
 	 */
 	public Completable unpublishComment(String uuid) {
 		// TODO take down recursive?
-		return adminClient.takeNodeOffline(projectName, uuid).toCompletable();
+		return requirePublishPermission(uuid)
+			.andThen(adminClient.takeNodeOffline(projectName, uuid).toCompletable());
 	}
 
 	/**
 	 * Publish the comment with the given uuid.
-	 * 
+	 *
 	 * @param uuid
 	 * @return
 	 */
 	public Completable publishComment(String uuid) {
+		return requirePublishPermission(uuid)
+			.andThen(adminClient.publishNode(projectName, uuid).toCompletable());
+	}
 
-		return adminClient.publishNode(projectName, uuid).toCompletable();
+	/**
+	 * Makes sure that the node with the given uuid is a comment and that the current user has the PUBLISH permission on
+	 * the node the comment belongs to. Returns an error Completable ({@link NotFoundException} or
+	 * {@link ForbiddenException}) otherwise.
+	 *
+	 * @param uuid
+	 *            Uuid of the comment
+	 * @return
+	 */
+	private Completable requirePublishPermission(String uuid) {
+		return adminClient.findNodeByUuid(projectName, uuid).toSingle()
+			.compose(RxUtil::expectMeshError)
+			.flatMap(node -> {
+				if (node.getSchema() == null
+					|| !schemaService.getMeshSchemaName(CommentPluginSchema.COMMENT).equals(node.getSchema().getName())) {
+					return Single.error(new NotFoundException());
+				}
+				return fetchCommentSection(uuid);
+			}).flatMapCompletable(section -> commentSectionService.requirePermission(section, Permission.PUBLISH).ignoreElement());
 	}
 
 	public Completable hideComment(String uuid) {
