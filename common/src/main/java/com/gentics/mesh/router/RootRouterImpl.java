@@ -10,6 +10,7 @@ import com.gentics.mesh.router.route.DefaultNotFoundHandler;
 import com.gentics.mesh.router.route.FailureHandler;
 import com.gentics.mesh.router.route.PoweredByHandler;
 import com.gentics.mesh.router.route.SecurityLoggingHandler;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import io.vertx.core.Vertx;
 import io.vertx.ext.web.Router;
@@ -35,6 +36,7 @@ public class RootRouterImpl implements RootRouter {
 		this.vertx = vertx;
 		this.router = Router.router(vertx);
 		// Root handlersA
+		router.route().handler(MeshTracing::requestHandler);
 		router.route().handler(new RouterLoggerHandlerImpl(LoggerFormat.SHORT));
 		// TODO add a dedicated error for api router that informs about
 		// APPLICATION_JSON requirements. This may not be true for other

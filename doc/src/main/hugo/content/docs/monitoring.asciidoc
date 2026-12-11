@@ -201,3 +201,7 @@ More metrics will be added over time.
 ### Clients
 
 The link:{{< relref "platforms.asciidoc" >}}#_clients[Monitoring Java Client] can be used to interact with the endpoints using Java.
+
+== Tracing
+
+Requests and background work (e.g. migrations and index syncs) can be traced with the OpenTelemetry Java agent, which is part of the Gentics Mesh image. See link:{{< relref "tracing.asciidoc" >}}[Tracing].

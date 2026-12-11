@@ -187,6 +187,16 @@
 | string
 | Path to the central tmp directory.
 
+| tracingDetailedBatches
+| no
+| integer
+| Tracing: the number of batches per migration job or index sync, whose child spans (transactions, database statements, requests to Elasticsearch) are traced. Only used with the OpenTelemetry Java agent. Default: 5
+
+| tracingMaxBatchSpans
+| no
+| integer
+| Tracing: the maximum number of batch spans per migration job or index sync (one span per migration batch or index sync bucket). Further batches are summarized in one span per 100 batches. Only used with the OpenTelemetry Java agent. Default: 1000
+
 | updateCheck
 | no
 | boolean
