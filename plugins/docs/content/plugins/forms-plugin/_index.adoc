@@ -73,6 +73,14 @@ A specification of the API can be found in the file `api.yaml`. You can paste th
 
 | `validateElements` | boolean | Should the form be validated, before is gets stored or updated? | `false`
 
+| `postProcessing` | object | Settings for the post processing of published form data (see <<Post Processing>>) | 
+
+| `postProcessing.actions` | map of objects | Optional properties for post processing actions. Each entry maps the key of a post processing action to the properties, which are passed to the action. | 
+
+| `postProcessing.maxAttempts` | integer | Maximum number of attempts for performing a post processing action. When the action failed this many times, it is marked as `FAILED`. | `3`
+
+| `postProcessing.retryInterval` | integer | Interval in seconds of the job, which retries failed post processing actions and resumes interrupted ones. If the provided value is `0` or a negative number, the job is not started. | `300`
+
 |===
 
 
@@ -372,7 +380,7 @@ The handlebars helper `pollResultTemplate` will resolve the handlebars partial f
 
 == Extending
 
-For extending the forms-plugin, a new maven project must be created, that uses the forms-plugin as dependency and builds a custom mesh-plugin, containing the forms-plugin together with the custom extension classes.
+To extend the forms-plugin, create a new maven project that uses the forms-plugin as a dependency. It builds a custom mesh-plugin, which contains the forms-plugin together with the custom extension classes. Deploy this custom plugin instead of the forms-plugin, not in addition to it.
 
 === Example pom.xml
 [source,xml]
@@ -381,47 +389,67 @@ For extending the forms-plugin, a new maven project must be created, that uses t
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.gentics</groupId>
+  <groupId>com.example</groupId>
   <artifactId>custom-forms-plugin</artifactId>
   <version>0.0.1-SNAPSHOT</version>
 
   <properties>
-    <mesh.version>0.31.4</mesh.version>
-    <vertx.version>3.5.4</vertx.version>
-    <forms.plugin.version>1.6.16</forms.plugin.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>17</maven.compiler.release>
+    <mesh.version>x.y.z</mesh.version> <!--1-->
+
+    <!-- Plugin manifest -->
+    <plugin.id>forms</plugin.id> <!--2-->
+    <plugin.name>Custom Forms Plugin</plugin.name>
+    <plugin.class>com.gentics.mesh.plugin.forms.FormsPlugin</plugin.class> <!--3-->
+    <plugin.version>${project.version}</plugin.version>
+    <plugin.author>Example</plugin.author>
+    <plugin.license>Apache License 2.0</plugin.license>
+    <plugin.inception>2026-01-01</plugin.inception>
+    <plugin.description>Custom plugin for management of forms</plugin.description>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.gentics.mesh</groupId>
+        <artifactId>mesh-bom</artifactId>
+        <version>${mesh.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
+    <!-- Provided by Gentics Mesh at runtime, must not be included in the plugin jar -->
     <dependency>
       <groupId>com.gentics.mesh</groupId>
-      <artifactId>mesh-plugin-api</artifactId>
-      <version>${mesh.version}</version>
+      <artifactId>mesh-plugin-dep</artifactId>
       <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>com.gentics.mesh</groupId>
-      <artifactId>mesh-rest-client</artifactId>
-      <version>${mesh.version}</version>
+      <artifactId>mesh-plugin-api</artifactId>
       <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>io.vertx</groupId>
       <artifactId>vertx-web-templ-handlebars</artifactId>
-      <version>${vertx.version}</version>
       <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>io.vertx</groupId>
       <artifactId>vertx-mail-client</artifactId>
-      <version>${vertx.version}</version>
       <scope>provided</scope>
     </dependency>
 
+    <!-- The forms-plugin, which is included in the plugin jar -->
     <dependency>
-         <groupId>com.gentics.mesh.plugin</groupId>
-         <artifactId>mesh-forms-plugin</artifactId>
-         <version>${forms.plugin.version}</version>
-     </dependency>
+      <groupId>com.gentics.mesh.plugin</groupId>
+      <artifactId>mesh-forms-plugin</artifactId>
+      <version>${mesh.version}</version>
+    </dependency>
   </dependencies>
 
   <build>
@@ -429,6 +457,7 @@ For extending the forms-plugin, a new maven project must be created, that uses t
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.1</version>
         <executions>
           <!-- Run shade goal on package phase -->
           <execution>
@@ -441,7 +470,14 @@ For extending the forms-plugin, a new maven project must be created, that uses t
                 <transformer
                   implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <manifestEntries>
-                    <Main-Verticle>service:com.gentics.mesh.plugin.plugin-service</Main-Verticle>
+                    <Plugin-Id>${plugin.id}</Plugin-Id>
+                    <Plugin-Name>${plugin.name}</Plugin-Name>
+                    <Plugin-Version>${plugin.version}</Plugin-Version>
+                    <Plugin-Author>${plugin.author}</Plugin-Author>
+                    <Plugin-Class>${plugin.class}</Plugin-Class>
+                    <Plugin-License>${plugin.license}</Plugin-License>
+                    <Plugin-Description>${plugin.description}</Plugin-Description>
+                    <Plugin-Inception>${plugin.inception}</Plugin-Inception>
                   </manifestEntries>
                 </transformer>
               </transformers>
@@ -451,61 +487,89 @@ For extending the forms-plugin, a new maven project must be created, that uses t
       </plugin>
     </plugins>
   </build>
+
   <repositories>
-      <repository>
-        <id>gentics.nexus.releases-oss</id>
-        <name>Gentics Nexus OSS Maven Repository</name>
-        <url>https://repo.gentics.com/repository/maven-releases-oss/</url>
-        <releases>
-          <enabled>true</enabled>
-        </releases>
-        <snapshots>
-          <enabled>false</enabled>
-        </snapshots>
-      </repository>
-      <repository>
-        <id>gentics.nexus.releases</id>
-        <name>Gentics Nexus Maven Repository</name>
-        <url>https://repo.gentics.com/repository/maven-releases/</url>
-        <releases>
-          <enabled>true</enabled>
-        </releases>
-        <snapshots>
-          <enabled>false</enabled>
-        </snapshots>
-      </repository>
-      <repository>
-        <id>gentics.nexus.snapshots</id>
-        <name>Gentics Snapshots Repository</name>
-        <url>https://repo.gentics.com/repository/maven-snapshots/</url>
-        <releases>
-          <enabled>false</enabled>
-        </releases>
-        <snapshots>
-          <enabled>true</enabled>
-        </snapshots>
-      </repository>
-    </repositories>
+    <repository>
+      <id>gentics.nexus.releases-oss</id>
+      <name>Gentics Nexus OSS Maven Repository</name>
+      <url>https://repo.gentics.com/repository/maven-releases-oss/</url>
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </repository>
+  </repositories>
 </project>
 ----
+<1> The version of Gentics Mesh, where the plugin will be deployed. The forms-plugin is released with the same version as Gentics Mesh, so this version is used for both the Mesh dependencies and the forms-plugin.
+<2> Keep the plugin id `forms`, so that the REST API of the plugin is still available under `/api/v2/{project}/plugins/forms`.
+<3> The plugin class must be the class of the forms-plugin, unless it is subclassed by the custom plugin.
 
-=== Example src/main/resources/mesh-plugin.json
-[source,json]
+=== Plugin manifest
+
+Gentics Mesh reads the plugin metadata from the manifest (`META-INF/MANIFEST.MF`) of the plugin jar. The example pom.xml above writes the manifest entries `Plugin-Id`, `Plugin-Name`, `Plugin-Version`, `Plugin-Author`, `Plugin-Class`, `Plugin-License`, `Plugin-Description` and `Plugin-Inception` when the shaded jar is created. No other plugin descriptor file (like `mesh-plugin.json`) is needed.
+
+=== Custom Elements
+
+Custom elements are implemented as described in <<Registering custom elements>>:
+
+* The class must extend `com.gentics.mesh.plugin.forms.model.FormElement`.
+* The class must be annotated with `@FormElementType(...)`.
+* The class must be located in the package `com.gentics.mesh.plugin.forms.model`, because only this package is scanned for element types.
+
+No entry in `config.yml` is required.
+
+=== Post Processing
+
+Custom post processing actions are performed asynchronously, after form data has been published (i.e. when a completed form is submitted).
+
+* Post processing actions are implemented as classes implementing `com.gentics.mesh.plugin.forms.postprocessing.PostProcessingAction`.
+* The classes must be annotated with `@PostProcessing("<key>")`, where `<key>` is a unique key for the action.
+* The classes must be located in the package `com.gentics.mesh.plugin.forms.postprocessing` and must have a public constructor without arguments. The package is scanned once, when the plugin is started. A single instance of every action is created, so implementations must be thread safe.
+* Optional properties for an action can be configured with `postProcessing.actions.<key>` in the configuration file `config.yml`. Like all other settings, they can be overwritten per form type.
+
+The interface defines two methods, which both get the properties of the action configuration (an empty map, if nothing is configured), the form definition, the posted form data and the language of the posted data:
+
+* `boolean shouldProcess(Map<String, Object> properties, Form form, PostedData postedData, String language)` is called when the form data is published and decides, whether the action must be performed.
+* `Completable process(Map<String, Object> properties, Form form, PostedData postedData, String language)` performs the action asynchronously.
+
+[source,java]
 ----
-{
-  "name": "Custom Forms Plugin",
-  "apiName": "forms",
-  "description": "Custom Plugin for management of forms",
-  "license": "Commercial",
-  "inception": "2019-05-14",
-  "author": "Gentics",
-  "version": "1.0"
+package com.gentics.mesh.plugin.forms.postprocessing;
+
+@PostProcessing("crm-export")
+public class CrmExportAction implements PostProcessingAction {
+	@Override
+	public boolean shouldProcess(Map<String, Object> properties, Form form, PostedData postedData, String language) {
+		return StringUtils.isNotBlank(postedData.getString("email"));
+	}
+
+	@Override
+	public Completable process(Map<String, Object> properties, Form form, PostedData postedData, String language) {
+		String url = (String) properties.get("url");
+		// send the data to the CRM
+		return Completable.complete();
+	}
 }
 ----
 
-=== Custom Elements
-* Custom elements can be implemented by extending class `com.gentics.mesh.plugin.forms.model.FormElement`
-* Mapping for custom element types to classes must be added to `elements` in the configuration file `config.yml`
+[source,yml]
+----
+postProcessing:
+  actions:
+    crm-export:
+      url: "https://crm.example.com/api/import"
+----
+
+For every action that must be performed, a status node (schema `form_postprocessing`) is created as child of the form data node, before the form data is published.
+The status node contains the fields `key`, `status` (`PENDING`, `RUNNING`, `DONE` or `FAILED`), `attempts`, `language`, `error` (message of the last failed attempt) and `lastUpdate`.
+
+* After publishing, pending actions are performed immediately.
+* If an action fails, it is retried by a periodic job (every `postProcessing.retryInterval` seconds) until `postProcessing.maxAttempts` is reached; then it is marked as `FAILED`.
+* The periodic job also performs actions, which were not finished because Mesh was stopped (actions which are `PENDING`, or have been `RUNNING` for more than one hour). In a cluster, the job only runs on the coordination master.
+* When the form data is deleted, the status nodes are deleted as well.
 
 == Handlebars helpers
 
