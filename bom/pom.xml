@@ -38,7 +38,7 @@
 		<aws.sdk.version>2.16.83</aws.sdk.version>
 		<snakeyaml.version>2.2</snakeyaml.version>
 		<testcontainers.version>1.17.6</testcontainers.version>
-		<log4j.version>2.23.1</log4j.version>
+		<log4j.version>2.25.3</log4j.version>
 		<slf4j.version>2.0.13</slf4j.version>
 		<!-- logback-classic and logback-core must always have the same version -->
 		<logback.version>1.5.38</logback.version>
