@@ -307,9 +307,9 @@
 
 	<distributionManagement>
 		<repository>
-			<id>gentics.nexus.releases</id>
-			<name>Gentics Nexus Maven Repository</name>
-			<url>https://repo.gentics.com/repository/maven-releases/</url>
+			<id>gentics.nexus.releases-oss</id>
+			<name>Gentics Nexus OSS Maven Repository</name>
+			<url>https://repo.gentics.com/repository/maven-releases-oss/</url>
 		</repository>
 		<snapshotRepository>
 			<id>gentics.nexus.snapshots</id>
