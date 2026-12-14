@@ -3,6 +3,7 @@ package com.gentics.mesh.search.raw;
 import static com.gentics.mesh.test.ClientHelper.call;
 import static com.gentics.mesh.test.ElasticsearchTestMode.CONTAINER_ES6;
 import static com.gentics.mesh.test.TestSize.PROJECT_AND_NODE;
+import static io.netty.handler.codec.http.HttpResponseStatus.BAD_REQUEST;
 import static io.netty.handler.codec.http.HttpResponseStatus.FORBIDDEN;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -14,6 +15,7 @@ import org.junit.Test;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.gentics.mesh.FieldUtil;
+import com.gentics.mesh.core.db.Tx;
 import com.gentics.mesh.core.rest.node.NodeCreateRequest;
 import com.gentics.mesh.core.rest.node.NodeResponse;
 import com.gentics.mesh.core.rest.project.ProjectResponse;
@@ -26,6 +28,9 @@ import com.gentics.mesh.rest.client.MeshRestClientMessageException;
 import com.gentics.mesh.test.MeshTestSetting;
 import com.gentics.mesh.test.context.AbstractMeshTest;
 import com.gentics.mesh.test.context.ClientHandler;
+
+import io.vertx.core.json.JsonArray;
+import io.vertx.core.json.JsonObject;
 
 /**
  * SUP-20499: The raw search endpoints add the role permission filter only to the "query" member of the request. Aggregations which are evaluated
@@ -41,6 +46,13 @@ import com.gentics.mesh.test.context.ClientHandler;
 public class RawSearchAggregationPermissionTest extends AbstractMeshTest {
 
 	private static final String MATCH_ALL = "{\"size\":5,\"query\":{\"match_all\":{}}}";
+
+	private static final String SUGGEST = "{\"suggest\":{\"s\":{\"text\":\"a\",\"term\":{\"field\":\"uuid\"}}}}";
+
+	private static final String SIGNIFICANT_TERMS = "{\"size\":0,\"aggs\":{\"t\":{\"terms\":{\"field\":\"uuid\"},"
+		+ "\"aggs\":{\"s\":{\"significant_terms\":{\"field\":\"uuid\"}}}}}}";
+
+	private static final String MIN_DOC_COUNT_ZERO = "{\"size\":0,\"aggs\":{\"t\":{\"terms\":{\"field\":\"uuid\",\"min_doc_count\":0}}}}";
 
 	/**
 	 * Global aggregation with a top_hits sub aggregation.
@@ -197,6 +209,156 @@ public class RawSearchAggregationPermissionTest extends AbstractMeshTest {
 			+ "\"aggs\":{\"g\":{\"global\":{},\"aggs\":{\"d\":{\"top_hits\":{\"size\":100,"
 			+ "\"_source\":{\"includes\":[\"name\",\"uuid\"]}}}}}}}";
 		assertNoLeak("global aggregation (projects)", () -> client().searchProjectsRaw(globalProjects), project.getUuid(), project.getName());
+	}
+
+	/**
+	 * An authenticated user without permissions must not see unpublished nodes via /api/v2/rawSearch/nodes.
+	 */
+	@Test
+	public void testGlobalAggregationDoesNotExposeDraftNodesToAuthenticatedUser() {
+		ProjectResponse project = createProject(randomName("restricted"));
+		String nameMarker = randomName("unpublished-marker");
+		NodeResponse node = createFolder(project, nameMarker);
+		waitForSearchIdleEvent();
+
+		assertLeakMarkersPresent(adminCall(() -> client().searchNodesRaw(scopedTopHits(100))), node.getUuid(), nameMarker);
+
+		loginAsUnprivilegedUser();
+
+		call(() -> client().findNodeByUuid(project.getName(), node.getUuid(), new VersioningParametersImpl().draft()), FORBIDDEN);
+		assertNoLeak("plain raw search (authenticated)", () -> client().searchNodesRaw(MATCH_ALL), node.getUuid(), nameMarker);
+
+		assertNoLeak("global aggregation (draft, authenticated)", () -> client().searchNodesRaw(globalTopHits(100)), node.getUuid(),
+			nameMarker);
+	}
+
+	/**
+	 * An authenticated user without permissions must not see unpublished nodes via /api/v2/{project}/rawSearch/nodes.
+	 */
+	@Test
+	public void testGlobalAggregationDoesNotExposeNodesViaProjectEndpointToAuthenticatedUser() {
+		ProjectResponse project = createProject(randomName("restricted"));
+		String nameMarker = randomName("unpublished-marker");
+		NodeResponse node = createFolder(project, nameMarker);
+		waitForSearchIdleEvent();
+
+		assertLeakMarkersPresent(adminCall(() -> client().searchNodesRaw(project.getName(), scopedTopHits(100))), node.getUuid(), nameMarker);
+
+		loginAsUnprivilegedUser();
+
+		call(() -> client().findNodeByUuid(project.getName(), node.getUuid(), new VersioningParametersImpl().draft()), FORBIDDEN);
+		assertNoLeak("plain project raw search (authenticated)", () -> client().searchNodesRaw(project.getName(), MATCH_ALL), node.getUuid(),
+			nameMarker);
+
+		assertNoLeak("global aggregation (project endpoint, authenticated)",
+			() -> client().searchNodesRaw(project.getName(), globalTopHits(100)), node.getUuid(), nameMarker);
+	}
+
+	/**
+	 * An authenticated user without permissions must not see the user directory via /api/v2/rawSearch/users.
+	 */
+	@Test
+	public void testGlobalAggregationDoesNotExposeUsersToAuthenticatedUser() {
+		String username = randomName("sup20499user");
+		String email = username + "@example.invalid";
+		UserCreateRequest request = new UserCreateRequest();
+		request.setUsername(username);
+		request.setPassword("test1234");
+		request.setEmailAddress(email);
+		request.setGroupUuid(groupUuid());
+		UserResponse user = call(() -> client().createUser(request));
+		waitForSearchIdleEvent();
+
+		assertLeakMarkersPresent(adminCall(() -> client().searchUsersRaw(scopedTopHits(100))), user.getUuid(), username, email);
+
+		loginAsUnprivilegedUser();
+
+		call(() -> client().findUserByUuid(user.getUuid()), FORBIDDEN);
+		assertNoLeak("plain raw user search (authenticated)", () -> client().searchUsersRaw(MATCH_ALL), user.getUuid(), username, email);
+
+		assertNoLeak("global aggregation (users, authenticated)", () -> client().searchUsersRaw(globalTopHits(100)), user.getUuid(), username,
+			email);
+	}
+
+	/**
+	 * An authenticated user without permissions must not see names of restricted projects via /api/v2/rawSearch/projects.
+	 */
+	@Test
+	public void testGlobalAggregationDoesNotExposeProjectsToAuthenticatedUser() {
+		ProjectResponse project = createProject(randomName("restricted"));
+		waitForSearchIdleEvent();
+
+		assertLeakMarkersPresent(adminCall(() -> client().searchProjectsRaw(scopedTopHits(100))), project.getUuid(), project.getName());
+
+		loginAsUnprivilegedUser();
+
+		call(() -> client().findProjectByUuid(project.getUuid()), FORBIDDEN);
+		assertNoLeak("plain raw project search (authenticated)", () -> client().searchProjectsRaw(MATCH_ALL), project.getUuid(),
+			project.getName());
+
+		assertNoLeak("global aggregation (projects, authenticated)", () -> client().searchProjectsRaw(globalTopHits(100)), project.getUuid(),
+			project.getName());
+	}
+
+	/**
+	 * Authenticated non-admin users get a 400 for request elements which are evaluated independently of the query. Admins are not restricted.
+	 */
+	@Test
+	public void testRawSearchRejectsQueryIndependentFeaturesForNonAdmin() {
+		adminCall(() -> client().searchNodesRaw(SUGGEST));
+		adminCall(() -> client().searchNodesRaw(globalTopHits(1)));
+		adminCall(() -> client().searchNodesRaw(SIGNIFICANT_TERMS));
+		adminCall(() -> client().searchNodesRaw(MIN_DOC_COUNT_ZERO));
+
+		loginAsUnprivilegedUser();
+
+		assertQueryIndependentFeaturesRejected();
+	}
+
+	/**
+	 * Anonymous users may use raw search, but are restricted like all other non-admin users.
+	 */
+	@Test
+	public void testRawSearchRejectsQueryIndependentFeaturesForAnonymous() {
+		client().logout().blockingGet();
+
+		call(() -> client().searchNodesRaw(scopedTopHits(1)));
+
+		assertQueryIndependentFeaturesRejected();
+	}
+
+	private void assertQueryIndependentFeaturesRejected() {
+		call(() -> client().searchNodesRaw(SUGGEST), BAD_REQUEST, "search_error_raw_element_not_allowed", "suggest");
+		call(() -> client().searchNodesRaw(globalTopHits(1)), BAD_REQUEST, "search_error_raw_element_not_allowed", "aggs.g.global");
+		call(() -> client().searchNodesRaw(SIGNIFICANT_TERMS), BAD_REQUEST, "search_error_raw_element_not_allowed",
+			"aggs.t.aggs.s.significant_terms");
+		call(() -> client().searchNodesRaw(MIN_DOC_COUNT_ZERO), BAD_REQUEST, "search_error_raw_element_not_allowed",
+			"aggs.t.terms.min_doc_count");
+	}
+
+	/**
+	 * Aggregations which are constrained by the query keep working for non-admin users.
+	 */
+	@Test
+	public void testScopedAggregationStillAllowedForNonAdmin() throws Exception {
+		try (Tx tx = tx()) {
+			recreateIndices();
+		}
+		waitForSearchIdleEvent();
+
+		JsonObject response = new JsonObject(nonAdminCall(() -> client().searchNodesRaw(scopedTopHits(10))).toString());
+		JsonArray aggregatedHits = response.getJsonArray("responses").getJsonObject(0).getJsonObject("aggregations").getJsonObject("d")
+			.getJsonObject("hits").getJsonArray("hits");
+		assertThat(aggregatedHits).as("Documents readable by the non-admin user").isNotEmpty();
+	}
+
+	/**
+	 * Create a user in a new group with a new role that has no permissions, and log in as that user.
+	 */
+	private void loginAsUnprivilegedUser() {
+		String name = randomName("unprivileged");
+		createUserGroupRole(name);
+		client().setLogin(name + "User", "test1234").login().blockingGet();
 	}
 
 	private static String randomName(String prefix) {

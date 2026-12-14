@@ -7,8 +7,8 @@ import static io.netty.handler.codec.http.HttpResponseStatus.BAD_REQUEST;
 import static io.netty.handler.codec.http.HttpResponseStatus.INTERNAL_SERVER_ERROR;
 import static io.netty.handler.codec.http.HttpResponseStatus.OK;
 import static io.netty.handler.codec.http.HttpResponseStatus.SERVICE_UNAVAILABLE;
-import static io.netty.handler.codec.http.HttpResponseStatus.UNAUTHORIZED;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +30,6 @@ import org.slf4j.LoggerFactory;
 import com.gentics.elasticsearch.client.ElasticsearchClient;
 import com.gentics.elasticsearch.client.HttpErrorException;
 import com.gentics.elasticsearch.client.okhttp.RequestBuilder;
-import com.gentics.mesh.auth.handler.MeshAnonymousAuthHandler;
 import com.gentics.mesh.context.InternalActionContext;
 import com.gentics.mesh.core.action.DAOActions;
 import com.gentics.mesh.core.data.HibCoreElement;
@@ -81,6 +80,26 @@ public abstract class AbstractSearchHandler<T extends HibCoreElement<RM>, RM ext
 	protected final DAOActions<T, RM> actions;
 
 	protected final SearchWaitUtil waitUtil;
+
+	/**
+	 * Top level keys of a raw search request which non-admin users may use. All of them only operate on the documents matched by the "query", which
+	 * carries the role permission filter. Every other key (e.g. "suggest" or "knn", which are evaluated independently of the query) is rejected.
+	 */
+	static final Set<String> RAW_SEARCH_ALLOWED_KEYS = Set.of("query", "from", "size", "sort", "_source", "fields", "stored_fields",
+		"docvalue_fields", "script_fields", "highlight", "post_filter", "aggs", "aggregations", "track_total_hits", "track_scores", "min_score",
+		"search_after", "timeout", "terminate_after", "explain", "version", "seq_no_primary_term", "collapse", "rescore", "indices_boost",
+		"runtime_mappings", "profile");
+
+	/**
+	 * Aggregation types which use documents outside of the query: "global" ignores the query, the significant terms aggregations use the whole
+	 * index as background set.
+	 */
+	static final Set<String> RAW_SEARCH_FORBIDDEN_AGGREGATIONS = Set.of("global", "significant_terms", "significant_text");
+
+	/**
+	 * Aggregation types which return terms of documents outside of the query when "min_doc_count" is 0.
+	 */
+	static final Set<String> RAW_SEARCH_MIN_DOC_COUNT_AGGREGATIONS = Set.of("terms", "multi_terms");
 
 	public static final long DEFAULT_SEARCH_PER_PAGE = 10;
 
@@ -151,15 +170,83 @@ public abstract class AbstractSearchHandler<T extends HibCoreElement<RM>, RM ext
 		}
 	}
 
+	/**
+	 * Check that a raw search request of a non-admin user only contains elements which are restricted by the query (and therefore by the role
+	 * permission filter).
+	 *
+	 * @param request
+	 *            parsed raw search request
+	 * @throws GenericRestException
+	 *             400 naming the first element which is not allowed
+	 */
+	static void checkRawSearchRequest(JsonObject request) {
+		for (String key : request.fieldNames()) {
+			if (!RAW_SEARCH_ALLOWED_KEYS.contains(key)) {
+				throw error(BAD_REQUEST, "search_error_raw_element_not_allowed", key);
+			}
+		}
+		checkRawSearchAggregations(request, "");
+	}
+
+	private static void checkRawSearchAggregations(JsonObject container, String path) {
+		for (String aggsKey : List.of("aggs", "aggregations")) {
+			if (!(container.getValue(aggsKey) instanceof JsonObject aggs)) {
+				continue;
+			}
+			for (Map.Entry<String, Object> aggregation : aggs) {
+				if (!(aggregation.getValue() instanceof JsonObject definition)) {
+					continue;
+				}
+				String aggregationPath = path + aggsKey + "." + aggregation.getKey();
+				for (String type : definition.fieldNames()) {
+					if (RAW_SEARCH_FORBIDDEN_AGGREGATIONS.contains(type)) {
+						throw error(BAD_REQUEST, "search_error_raw_element_not_allowed", aggregationPath + "." + type);
+					}
+					if (RAW_SEARCH_MIN_DOC_COUNT_AGGREGATIONS.contains(type) && definition.getValue(type) instanceof JsonObject settings
+						&& isZero(settings.getValue("min_doc_count"))) {
+						throw error(BAD_REQUEST, "search_error_raw_element_not_allowed", aggregationPath + "." + type + ".min_doc_count");
+					}
+				}
+				checkRawSearchAggregations(definition, aggregationPath + ".");
+			}
+		}
+	}
+
+	private static boolean isZero(Object value) {
+		if (value == null) {
+			return false;
+		}
+		try {
+			return new BigDecimal(value.toString().trim()).signum() == 0;
+		} catch (NumberFormatException e) {
+			return false;
+		}
+	}
+
 	@Override
 	public void rawQuery(InternalActionContext ac) {
 		if (searchProvider instanceof DevNullSearchProvider || searchProvider instanceof TrackingSearchProviderImpl) {
 			ac.fail(error(SERVICE_UNAVAILABLE, "search_error_no_elasticsearch_configured"));
 			return;
 		}
-		if (ac.getUser() == null || MeshAnonymousAuthHandler.ANONYMOUS_USERNAME.equals(ac.getUser().getUsername())) {
-			ac.fail(error(UNAUTHORIZED, "search_error_unauthorized_raw"));
-			return;
+		// The role permission filter is only added to the "query" (see prepareSearchQuery), so non-admin users (including the anonymous user) must
+		// not use request elements which are evaluated independently of the query. This check must happen before the reactive chain, which maps
+		// all errors to 500.
+		if (!db.tx(() -> ac.getUser().isAdmin())) {
+			JsonObject request = null;
+			try {
+				request = new JsonObject(ac.getBodyAsString());
+			} catch (RuntimeException e) {
+				// Unparsable requests are left to the existing handling below
+			}
+			if (request != null) {
+				try {
+					checkRawSearchRequest(request);
+				} catch (GenericRestException e) {
+					ac.fail(e);
+					return;
+				}
+			}
 		}
 
 		waitUtil.awaitSync(ac).andThen(Single.defer(() -> {
