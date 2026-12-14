@@ -900,6 +900,56 @@ public class FormPostDataTest extends AbstractFormPostDataTest {
 	}
 
 	/**
+	 * Verify that the selection of an {@link com.gentics.mesh.plugin.forms.model.AdminMailElement} survives a
+	 * validate before the submit (SUP-20562): the validate response must keep the email address masked, and
+	 * submitting the value returned by validate (as FormGen does) must send the admin mail to the selected address.
+	 */
+	@Test
+	public void testAdminMailElementValidateThenSubmit() throws IOException, MessagingException {
+		String uuid = createForm("admin_mail_element.json");
+
+		Map<String, Object> selected = Map.of("identifier", "Admin 1", "displayName", "Admin 1");
+		Request validateRequest = new Request.Builder()
+			.url(projectUrl(String.format("/form/%s/validate?lang=%s", uuid, language))).header("Referer", "ref")
+			.post(new MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("formdata",
+				AbstractFormsPluginIntegrationTest.makeFormdataMultipart(uuid, null, Map.of("input1", "test input", "adminmail1", selected)))
+				.build())
+			.build();
+		Response validateResponse = client().newCall(validateRequest).execute();
+		assertThat(validateResponse.isSuccessful())
+			.as(String.format("Response success %d (%s)", validateResponse.code(), validateResponse.message())).isTrue();
+		String validateBody = validateResponse.body().string();
+
+		assertThat(validateBody).as("Validate response").doesNotContain("admin1@green.mail");
+		Object returnedValue = new JsonObject(validateBody).getJsonObject("properties").getJsonObject("adminmail1").getValue("value");
+		assertThat(returnedValue).as("Returned admin mail value").isInstanceOf(JsonObject.class);
+		assertThat(((JsonObject) returnedValue).getString("identifier")).as("Returned identifier").isEqualTo("Admin 1");
+
+		Request submitRequest = new Request.Builder()
+			.url(projectUrl(String.format("/form/%s/submit?lang=%s", uuid, language))).header("Referer", "ref")
+			.post(new MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("formdata",
+				AbstractFormsPluginIntegrationTest.makeFormdataMultipart(uuid, null,
+					Map.of("input1", "test input", "adminmail1", ((JsonObject) returnedValue).getMap())))
+				.build())
+			.build();
+		Response submitResponse = client().newCall(submitRequest).execute();
+		assertThat(submitResponse.isSuccessful())
+			.as(String.format("Response success %d (%s)", submitResponse.code(), submitResponse.message())).isTrue();
+
+		assertThat(greenMail.waitForIncomingEmail(MAIL_TIMEOUT, 1))
+			.as("Mail sent in time")
+			.isTrue();
+
+		List<String> recipients = Stream.of(greenMail.getReceivedMessages()[0].getRecipients(Message.RecipientType.TO))
+			.map(Address::toString)
+			.collect(Collectors.toList());
+
+		assertThat(recipients)
+			.as("Mail recipients")
+			.containsExactly("admin1@green.mail");
+	}
+
+	/**
 	 * Test if boolean elements which stored value is defined as "value" in the properties.
 	 */
 	@Test

@@ -1,0 +1,1 @@
+Forms: Fixed the selection of an admin mail field getting lost on submit after a validation, which sent the admin mail to the form's default address instead. The validation response no longer exposes the admin email address, and submitted values that match no option are now logged as a warning.

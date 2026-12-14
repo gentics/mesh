@@ -839,7 +839,7 @@ public class FormService {
 	 * @return populated {@link FormData}
 	 */
 	public static FormData buildDefaultFormData(PostedData postedData, Form form, String formID, Map<String, ValidationError> errors, String language, Map<String, Object> jwtClaims) {
-		return initFormData(postedData, form, formID, errors, (key, element) -> buildDefaultProperty(element, language, jwtClaims));
+		return initFormData(postedData, form, formID, errors, language, (key, element) -> buildDefaultProperty(element, language, jwtClaims));
 	}
 
 	/**
@@ -853,7 +853,7 @@ public class FormService {
 	 * @return populated {@link FormData} reflecting the stored submission
 	 */
 	public static FormData buildFormDataFromNode(PostedData postedData, Form form, String formID, Map<String, ValidationError> errors, String language, NodeResponse node) {
-		return initFormData(postedData, form, formID, errors, (key, element) -> buildPropertyFromNode(element, language, node));
+		return initFormData(postedData, form, formID, errors, language, (key, element) -> buildPropertyFromNode(element, language, node));
 	}
 
 	/**
@@ -864,11 +864,12 @@ public class FormService {
 	 * @param form the loaded form definition
 	 * @param formID client-supplied form instance identifier
 	 * @param errors value for {@link FormData#setHasValidationErrors}
+	 * @param language language code used to mask posted {@link AdminMailElement} values
 	 * @param propertyBuilder produces a {@link FormDataProperty} for each (key, element) pair
 	 *
 	 * @return fully assembled {@link FormData}
 	 */
-	private static FormData initFormData(PostedData postedData, Form form, String formID, Map<String, ValidationError> errors,
+	private static FormData initFormData(PostedData postedData, Form form, String formID, Map<String, ValidationError> errors, String language,
 	                                     BiFunction<String, FormElement, FormDataProperty> propertyBuilder) {
 		FormData data = new FormData();
 		data.setFormID(formID);
@@ -890,7 +891,19 @@ public class FormService {
 
 				var prop = propertyBuilder.apply(key, element);
 
-				if (postedData.contains(key)) {
+				if (postedData.contains(key) && element instanceof AdminMailElement) {
+					// The posted data already contains the real email addresses (see adminMailLabelToValue()),
+					// which must be masked again before they are sent back to FormGen.
+					List<Object> masked = postedData.getAllStrings(key).stream()
+						.map(email -> (Object) findPossibleValue(email, resolveSelectOptions(element), language, element))
+						.filter(Objects::nonNull)
+						.collect(Collectors.toList());
+					if (element.isList()) {
+						prop.setValues(masked);
+					} else {
+						prop.setValue(masked.isEmpty() ? null : masked.get(0));
+					}
+				} else if (postedData.contains(key)) {
 					if (element.isList()) {
 						prop.setValues(postedData.get(key).getValues());
 					} else {
@@ -1156,7 +1169,8 @@ public class FormService {
 	 *
 	 * <p>When FormGen receives a form, {@code AdminMailElement} options are sent with {@code identifier = displayName}
 	 * to avoid exposing raw email addresses. On the way back in (save/submit/validate), this method reverses that
-	 * mapping so the real email addresses are stored in Mesh.</p>
+	 * mapping so the real email addresses are stored in Mesh. Submitted values that match no option label are
+	 * dropped and logged as a warning.</p>
 	 *
 	 * @param form       the loaded form definition
 	 * @param postedData raw posted data as received from FormGen
@@ -1187,7 +1201,9 @@ public class FormService {
 					.filter(item -> submittedDisplayName.equals(resolveOptionLabel(item, language)))
 					.findFirst()
 					.map(ValueListItem::getValue)
-					.ifPresent(realId -> result.addString(key, realId))
+					.ifPresentOrElse(realId -> result.addString(key, realId),
+						() -> log.warn("Dropping submitted value {{}} of admin mail element {{}} in form {{}}, because it does not match the label of any option in language {{}}",
+							submittedDisplayName, key, form.getName(), language))
 			);
 		});
 		return result;
