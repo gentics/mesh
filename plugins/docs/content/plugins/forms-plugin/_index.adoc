@@ -364,6 +364,27 @@ These are the options available for the FriendlyCaptcha Implementation
 The endpoint for the EU which is link:https://docs.friendlycaptcha.com/#/eu_endpoint[mentioned here] must be activated and
 the Worldwide one can be deactivated, so check that before using Friendlycaptcha.
 
+== Email rendering
+
+The bodies of mails, which are sent to either administrators or users are rendered using handlebars templates.
+
+The templates will have the following context parameters available:
+
+[options="header"]
+|===
+| Name | Type | Description
+
+| `baseUrl` | string | Base Download URL for loading report data and downloads via the CMS (should only be used for administrator mails)
+
+| `form` | object | Form
+
+| `data` | object | POSTed form data
+
+| `dataUuid` | string | UUID of the form data node, which was posted
+
+|===
+
+
 == Poll rendering
 
 The main handlebars template for rendering poll results is by default `<templatesPath>/poll-results.hbs`.
