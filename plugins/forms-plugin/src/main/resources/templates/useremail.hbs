@@ -28,10 +28,14 @@
 	{{#if valueLabel}}
 		{{valueLabel}}
 	{{else}}
-		{{#equals validation "date"}}
-			Formatted date (MM/dd/yyyy): {{formatDate value "MM/dd/yyyy"}}
+		{{#equals type "datetime"}}
+			{{#if dateOnly}}{{formatDate value "dd.MM.yyyy"}}{{else}}{{formatDate value "dd.MM.yyyy HH:mm"}}{{/if}}
 		{{else}}
-			Raw value ({{type}}/{{validation}}): {{value}}
+			{{#equals validation "date"}}
+				Formatted date (MM/dd/yyyy): {{formatDate value "MM/dd/yyyy"}}
+			{{else}}
+				Raw value ({{type}}/{{validation}}): {{value}}
+			{{/equals}}
 		{{/equals}}
 	{{/if}}
 {{/if}}
