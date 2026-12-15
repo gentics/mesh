@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
 
 import org.apache.commons.lang.StringUtils;
 import org.reactivestreams.Publisher;
@@ -19,14 +18,10 @@ import org.reactivestreams.Publisher;
 import com.gentics.mesh.core.rest.common.GenericMessageResponse;
 import com.gentics.mesh.core.rest.error.GenericRestException;
 import com.gentics.mesh.json.JsonUtil;
-import com.gentics.mesh.rest.client.MeshBinaryResponse;
 import com.gentics.mesh.rest.client.MeshRequest;
-import com.gentics.mesh.rest.client.MeshResponse;
 import com.gentics.mesh.rest.client.MeshRestClient;
 import com.gentics.mesh.rest.client.MeshRestClientConfig;
 import com.gentics.mesh.rest.client.MeshRestClientMessageException;
-import com.gentics.mesh.rest.client.MeshWebrootFieldResponse;
-import com.gentics.mesh.rest.client.MeshWebrootResponse;
 
 import io.reactivex.Flowable;
 import io.reactivex.Observable;
@@ -275,8 +270,8 @@ public class MeshOkHttpRequestImpl<T> extends AbstractMeshOkHttpRequest<T> {
 		return response.retryWhen(retryOnNetworkErrors(retries, delay));
 	}
 
-	@SuppressWarnings("unchecked")
-	private T mapResponse(Response response) throws IOException, MeshRestClientMessageException {
+	@Override
+	protected T mapResponse(Response response) throws IOException, MeshRestClientMessageException {
 		throwOnError(response);
 
 		Optional.ofNullable(meshClient).map(MeshRestClient::getAuthentication).ifPresent(auth -> {
@@ -294,24 +289,7 @@ public class MeshOkHttpRequestImpl<T> extends AbstractMeshOkHttpRequest<T> {
 			}
 		});
 
-		String contentType = response.header("Content-Type");
-		if (!response.isSuccessful()) {
-			return null;
-		} else if (resultClass.isAssignableFrom(EmptyResponse.class)) {
-			return (T) EmptyResponse.getInstance();
-		} else if (resultClass.isAssignableFrom(MeshBinaryResponse.class)) {
-			return (T) new OkHttpBinaryResponse(response);
-		} else if (resultClass.isAssignableFrom(MeshWebrootResponse.class)) {
-			return (T) new OkHttpWebrootResponse(response);
-		} else if (resultClass.isAssignableFrom(MeshWebrootFieldResponse.class)) {
-			return (T) new OkHttpWebrootFieldResponse(response, config.isMinifyJson());
-		} else if (contentType != null && contentType.startsWith("application/json") && !resultClass.isAssignableFrom(String.class)) {
-			return JsonUtil.readValue(response.body().string(), resultClass);
-		} else if (resultClass.isAssignableFrom(String.class)) {
-			return (T) response.body().string();
-		} else {
-			throw new RuntimeException("Request can't be handled by this handler since the content type was {" + contentType + "}");
-		}
+		return super.mapResponse(response, config != null && config.isMinifyJson());
 	}
 
 	private void throwOnError(Response response) throws IOException, MeshRestClientMessageException {
@@ -370,47 +348,6 @@ public class MeshOkHttpRequestImpl<T> extends AbstractMeshOkHttpRequest<T> {
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
-	}
-
-	@Override
-	public Single<MeshResponse<T>> getResponse() {
-		return getOkResponse().map(response -> new MeshResponse<T>() {
-			Supplier<T> body = Util.lazily(() -> mapResponse(response));
-
-			@Override
-			public Map<String, List<String>> getHeaders() {
-				return response.headers().toMultimap();
-			}
-
-			@Override
-			public List<String> getHeaders(String name) {
-				return response.headers(name);
-			}
-
-			@Override
-			public int getStatusCode() {
-				return response.code();
-			}
-
-			@Override
-			public String getBodyAsString() {
-				try {
-					return response.body().string();
-				} catch (IOException e) {
-					throw new RuntimeException(e);
-				}
-			}
-
-			@Override
-			public T getBody() {
-				return body.get();
-			}
-
-			@Override
-			public void close() {
-				Optional.ofNullable(response).map(Response::body).ifPresent(ResponseBody::close);
-			}
-		});
 	}
 
 	/**
