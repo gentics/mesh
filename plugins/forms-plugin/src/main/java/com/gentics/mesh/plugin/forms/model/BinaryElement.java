@@ -53,6 +53,7 @@ import com.gentics.mesh.plugin.forms.util.RxUtil;
 
 import io.reactivex.Maybe;
 import io.reactivex.Single;
+import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.web.FileUpload;
 import io.vertx.reactivex.core.Vertx;
@@ -97,19 +98,39 @@ public class BinaryElement extends FormElement {
 
 	}
 
+	/**
+	 * Add the file name(s) of the binary item node(s) referenced by this element. File names can only be determined,
+	 * if the referenced binary item nodes are loaded (i.e. the node field or node list items are instances of {@link NodeResponse}).
+	 * For list elements, the value is a JSON array of file names.
+	 */
 	@Override
 	public void addFormData(JsonObject object, FieldContainer container, Function<FormElement, String> key) {
 		if (isList()) {
 			NodeFieldList field = container.getFields().getNodeFieldList(getName());
 			if (field != null) {
-				object.put(key.apply(this), field.getItems().stream().map(item -> item != null ? ("\"" + item.getPath() + "\"") : null).collect(Collectors.joining(",", "[", "]")));
+				object.put(key.apply(this), new JsonArray(field.getItems().stream().map(BinaryElement::getFileName).collect(Collectors.toList())));
 			}
 		} else {
 			NodeField field = container.getFields().getNodeField(getName());
 			if (field != null) {
-				object.put(key.apply(this), field.getPath());
+				object.put(key.apply(this), getFileName(field));
 			}
 		}
+	}
+
+	/**
+	 * Get the file name of the binary stored in the given binary item node.
+	 * @param item binary item node
+	 * @return file name or null, if the item is not a loaded node or has no binary
+	 */
+	private static String getFileName(Object item) {
+		if (item instanceof NodeResponse itemNode) {
+			BinaryField binary = itemNode.getFields().getBinaryField("binary");
+			if (binary != null) {
+				return binary.getFileName();
+			}
+		}
+		return null;
 	}
 
 	@Override

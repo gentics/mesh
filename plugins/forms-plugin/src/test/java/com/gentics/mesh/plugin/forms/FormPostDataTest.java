@@ -1219,6 +1219,69 @@ public class FormPostDataTest extends AbstractFormPostDataTest {
 	}
 
 	/**
+	 * Test that the value of a posted file rendered in a mail is the file name.
+	 */
+	@Test
+	public void testPostFileWithEmailFileName() throws MessagingException, IOException {
+		doPostFile("filefield_with_mail_filename.json");
+
+		assertMailMessageWithAttachments("filefield_with_mail_filename.json", 1);
+	}
+
+	/**
+	 * Test that the value of posted files of a multi file element rendered in a mail is the list of file names.
+	 */
+	@Test
+	public void testPostMultiFileWithEmailFileName() throws MessagingException, IOException {
+		String uuid = createForm("multifilefield_with_mail_filename.json");
+		List<String> filesToPost = Arrays.asList("list1.json", "list2.json");
+
+		MultipartBody.Builder requestBody = new MultipartBody.Builder().setType(MultipartBody.FORM);
+		List<Map<String, Object>> formDataFiles = new ArrayList<>();
+		for (int i = 0; i < filesToPost.size(); i++) {
+			requestBody.addFormDataPart(fileUploadKey("file1", i), filesToPost.get(i), requestBodyFromFile(filesToPost.get(i)));
+			formDataFiles.add(getFileData(filesToPost.get(i)));
+		}
+		requestBody.addFormDataPart("formdata", makeFormdataMultipart(uuid, null, Map.of("file1", formDataFiles)));
+
+		Request postRequest = new Request.Builder().url(projectUrl("/form/" + uuid + "/submit?lang="+language)).header("Referer", "ref").post(requestBody.build()).build();
+		Response response = client().newCall(postRequest).execute();
+		assertThat(response.isSuccessful()).as(String.format("Response success %d (%s)", response.code(), response.message())).isTrue();
+
+		assertMailMessageWithAttachments("list1.json\nlist2.json", filesToPost.size());
+	}
+
+	/**
+	 * Assert that exactly one mail was sent, which consists of the expected message (rendered from testmail_filename.hbs)
+	 * and the given number of attachments.
+	 *
+	 * @param expectedMessage expected message
+	 * @param attachments expected number of attachments
+	 */
+	private void assertMailMessageWithAttachments(String expectedMessage, int attachments) throws IOException, MessagingException {
+		assertThat(greenMail.waitForIncomingEmail(MAIL_TIMEOUT, 1))
+			.as("Email sent in time")
+			.isTrue();
+
+		MimeMessage[] messages = greenMail.getReceivedMessages();
+
+		assertThat(messages.length)
+			.as("Received messages")
+			.isEqualTo(1);
+
+		MimeMultipart content = (MimeMultipart) messages[0].getContent();
+
+		// Mail must contain the message from testmail_filename.hbs and the files as attachments.
+		assertThat(content.getCount())
+			.as("Number of parts")
+			.isEqualTo(1 + attachments);
+
+		assertThat(content.getBodyPart(0).getContent().toString().replaceAll("\\r", "").trim())
+			.as("Message")
+			.isEqualTo(expectedMessage);
+	}
+
+	/**
 	 * Test that trying to send an admin mail without admin mail template configured will log an error message.
 	 * @throws IOException
 	 */
