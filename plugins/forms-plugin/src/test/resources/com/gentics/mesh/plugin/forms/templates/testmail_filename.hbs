@@ -1,0 +1,10 @@
+{{# each data }}
+    {{~# if this.isFile ~}}
+        {{~# if this.isList ~}}
+            {{~# each value }}{{ this }}
+{{/ each ~}}
+        {{~ else ~}}
+            {{ value }}
+        {{/ if ~}}
+    {{~/ if ~}}
+{{~/ each ~}}

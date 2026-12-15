@@ -1,0 +1,36 @@
+{
+	"name": "Binary fields",
+	"type": "GENERIC",
+	"adminEmailAddress": "test@green.mail",
+	"adminEmailSubject": {
+		"en": "testmail",
+		"it": "testmail",
+		"de": "testmail"
+	},
+	"adminEmailTemplate": "testmail",
+	"schema": {
+		"key": "test-schema",
+		"version": "1.0.0",
+		"properties": {
+			"file1": {
+				"type": "binary",
+				"name": "file1",
+				"label": "Single file element",
+				"mandatory": false,
+				"allowed_filetypes": [],
+				"max_filesize": "10",
+				"elements": []
+			},
+			"files2": {
+				"type": "binary",
+				"name": "files2",
+				"label": "Multi file element",
+				"mandatory": false,
+				"isList": true,
+				"allowed_filetypes": [],
+				"max_filesize": "10",
+				"elements": []
+			}
+		}
+	}
+}

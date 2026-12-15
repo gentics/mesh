@@ -23,7 +23,9 @@ import org.junit.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gentics.mesh.core.rest.node.FieldMapImpl;
 import com.gentics.mesh.core.rest.node.NodeResponse;
+import com.gentics.mesh.core.rest.node.field.impl.BinaryFieldImpl;
 import com.gentics.mesh.core.rest.node.field.impl.StringFieldImpl;
+import com.gentics.mesh.core.rest.node.field.list.impl.NodeFieldListImpl;
 import com.gentics.mesh.core.rest.node.field.list.impl.StringFieldListImpl;
 import com.gentics.mesh.plugin.common.TemplateWrapper;
 import com.gentics.mesh.plugin.common.service.RenderService;
@@ -195,6 +197,76 @@ public class MailTemplateTest {
 
 		assertThat(rows.get(6).listItems()).as("%s: list items of multi select", description)
 			.containsExactly(de ? "Mehrfachwahl 1" : "Multi option 1", de ? "Mehrfachwahl 3" : "Multi option 3");
+	}
+
+	/**
+	 * Test that binary elements are rendered with their file names in the admin mail template.
+	 */
+	@Test
+	public void testAdminMailBinary() throws IOException {
+		doTestBinary("adminemail");
+	}
+
+	/**
+	 * Test that binary elements are rendered with their file names in the user mail template.
+	 */
+	@Test
+	public void testUserMailBinary() throws IOException {
+		doTestBinary("useremail");
+	}
+
+	/**
+	 * Render the given template for data posted to the form "binary_with_mail.json", where the binary fields reference
+	 * loaded binary item nodes, and check that the single file element is rendered as link with the file name and the
+	 * multi file element is rendered as list of the file names.
+	 *
+	 * @param templateName The name of the mail template.
+	 */
+	private void doTestBinary(String templateName) throws IOException {
+		Form form = objectMapper.readValue(
+			IOUtils.toString(MailTemplateTest.class.getResource("binary_with_mail.json"), StandardCharsets.UTF_8),
+			Form.class);
+
+		NodeResponse formDataNode = new NodeResponse();
+		formDataNode.setUuid("data-uuid");
+		formDataNode.setFields(new FieldMapImpl());
+		formDataNode.getFields().put("file1", binaryItem("item-1", "single.pdf"));
+		formDataNode.getFields().put("files2", new NodeFieldListImpl().setItems(Arrays.asList(
+			binaryItem("item-2", "first.png"), binaryItem("item-3", "second.txt"))));
+
+		Map<String, Object> ctx = new HashMap<>();
+		ctx.put("baseUrl", "http://localhost");
+		ctx.put("form", new JsonObject(form.removeInactiveElements().toJson()));
+		ctx.put("data", form.getReportableFormData(formDataNode, FormElement::isActive, null));
+		ctx.put("dataUuid", formDataNode.getUuid());
+
+		String content = renderService.rxRender(ctx, TemplateWrapper.wrap(null, templateName)).blockingGet().toString();
+
+		Element link = Jsoup.parse(content).selectFirst("a");
+		assertThat(link).as("Rendered link in %s", templateName).isNotNull();
+		assertThat(link.text()).as("Link text in %s", templateName).isEqualTo("single.pdf");
+		assertThat(link.attr("download")).as("Download attribute in %s", templateName).isEqualTo("single.pdf");
+
+		assertThat(getRows(content)).as("Rendered rows in %s", templateName)
+			.filteredOn(row -> row.label().equals("Multi file element"))
+			.singleElement()
+			.extracting(MailRow::listItems)
+			.isEqualTo(List.of("first.png", "second.txt"));
+	}
+
+	/**
+	 * Create a binary item node with the given file name in its binary field.
+	 *
+	 * @param uuid The node UUID.
+	 * @param fileName The file name.
+	 * @return The binary item node.
+	 */
+	private NodeResponse binaryItem(String uuid, String fileName) {
+		NodeResponse item = new NodeResponse();
+		item.setUuid(uuid);
+		item.setFields(new FieldMapImpl());
+		item.getFields().put("binary", new BinaryFieldImpl().setFileName(fileName));
+		return item;
 	}
 
 	/**

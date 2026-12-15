@@ -12,6 +12,7 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +21,10 @@ import com.gentics.mesh.core.rest.node.field.NodeField;
 import com.gentics.mesh.core.rest.node.field.NodeFieldListItem;
 import com.gentics.mesh.core.rest.node.field.impl.StringFieldImpl;
 import com.gentics.mesh.core.rest.node.field.list.NodeFieldList;
+import com.gentics.mesh.core.rest.node.field.list.impl.NodeFieldListImpl;
+import com.gentics.mesh.json.JsonUtil;
+import com.gentics.mesh.parameter.NodeParameters;
+import com.gentics.mesh.parameter.client.NodeParametersImpl;
 import com.gentics.mesh.plugin.PluginContext;
 import com.gentics.mesh.plugin.common.TemplateWrapper;
 import com.gentics.mesh.plugin.common.dagger.AdminClient;
@@ -87,7 +92,10 @@ public class MailService {
 	public void sendMails(FormtypeConfigsModel formtypeConfigs, String projectName, Form form, NodeResponse formDataNode, PluginContext context) {
 		FormsConfig configuration = statusService.getEffectiveConfiguration(formtypeConfigs, form.getType());
 
-		ParameterUtil.getFirstLanguage(context, env.options().getDefaultLanguage()).subscribe(language -> {
+		Single.zip(ParameterUtil.getFirstLanguage(context, env.options().getDefaultLanguage()), withBinaryItems(projectName, form, formDataNode), Pair::of).subscribe(languageAndData -> {
+			String language = languageAndData.getLeft();
+			// form data node with loaded binary items, so that file names can be rendered
+			NodeResponse mailDataNode = languageAndData.getRight();
 			boolean attachFileUploads = configuration.getMailOptions().isAttachFileUploads();
 			// Check for admin mails in AdminMailElements.
 			List<String> emails = form.getElementsInsideProperties()
@@ -118,7 +126,7 @@ public class MailService {
 					subject = StringUtils.defaultIfBlank(subject, PLACEHOLDER_FORMNAME)
 						.replace(PLACEHOLDER_FORMNAME, form.getName());
 
-					sendMail(configuration, projectName, form, formDataNode, context, subject, template, emails, attachFileUploads, language);
+					sendMail(configuration, projectName, form, mailDataNode, context, subject, template, emails, attachFileUploads, language);
 				} else {
 					log.error(
 							"Could not send admin mail for form {}, because no template configuration was found (template must be either configured in config.yml as \"adminMailTemplate\" or set in the form as \"mailtemp\").",
@@ -149,7 +157,7 @@ public class MailService {
 				subject = StringUtils.defaultIfBlank(subject, PLACEHOLDER_FORMNAME)
 					.replace(PLACEHOLDER_FORMNAME, form.getName());
 
-				sendMail(configuration, projectName, form, formDataNode, context, subject, template, Collections.singletonList(userEmail), attachFileUploads, language);
+				sendMail(configuration, projectName, form, mailDataNode, context, subject, template, Collections.singletonList(userEmail), attachFileUploads, language);
 			});
 		}, error -> log.error("Error extracting language for mail sending", error));
 	}
@@ -241,7 +249,35 @@ public class MailService {
 	 * @return single message
 	 */
 	private Single<MailMessage> addAttachments(String projectName, Form form, NodeResponse formDataNode, MailMessage message) {
-		List<String> fileItemUuids = form.getElementsInsideProperties()
+		List<String> fileItemUuids = getBinaryItemUuids(form, formDataNode);
+
+		if (fileItemUuids.isEmpty()) {
+			return Single.just(message);
+		}
+
+		// prepare attachments
+		message.setAttachment(new ArrayList<>());
+
+		// download all binary data and add as attachments
+		return Observable.fromIterable(fileItemUuids).flatMapSingle(uuid -> {
+			return adminClient.downloadBinaryField(projectName, uuid, formDataNode.getLanguage(), "binary").toSingle();
+		}).flatMapSingle(download -> RxUtil.readEntireData(download.getFlowable())
+		.map(buffer -> {
+			message.getAttachment()
+				.add(MailAttachment.create().setName(download.getFilename()).setContentType(download.getContentType()).setData(buffer));
+			return message;
+		})).lastOrError();
+	}
+
+	/**
+	 * Get the UUIDs of the binary item nodes referenced by the binary elements of the form
+	 *
+	 * @param form form
+	 * @param formDataNode form data
+	 * @return list of binary item node UUIDs
+	 */
+	private List<String> getBinaryItemUuids(Form form, NodeResponse formDataNode) {
+		return form.getElementsInsideProperties()
 			.filter(element -> element instanceof BinaryElement)
 			.flatMap(element -> {
 				if (element.isList()) {
@@ -260,22 +296,54 @@ public class MailService {
 			})
 			.filter(uuid -> uuid != null)
 			.collect(Collectors.toList());
+	}
+
+	/**
+	 * Get a copy of the form data node, where the node fields of binary elements contain the loaded binary item nodes
+	 * (which contain the file names). If loading the binary item nodes fails, the given form data node is returned.
+	 *
+	 * @param projectName project name
+	 * @param form form
+	 * @param formDataNode form data
+	 * @return single form data node
+	 */
+	private Single<NodeResponse> withBinaryItems(String projectName, Form form, NodeResponse formDataNode) {
+		List<String> fileItemUuids = getBinaryItemUuids(form, formDataNode);
 
 		if (fileItemUuids.isEmpty()) {
-			return Single.just(message);
+			return Single.just(formDataNode);
 		}
 
-		// prepare attachments
-		message.setAttachment(new ArrayList<>());
+		NodeParameters nodeParams = new NodeParametersImpl().setLanguages(formDataNode.getLanguage());
 
-		// download all binary data and add as attachments
-		return Observable.fromIterable(fileItemUuids).flatMapSingle(uuid -> {
-			return adminClient.downloadBinaryField(projectName, uuid, formDataNode.getLanguage(), "binary").toSingle();
-		}).flatMapSingle(download -> RxUtil.readEntireData(download.getFlowable())
-		.map(buffer -> {
-			message.getAttachment()
-				.add(MailAttachment.create().setName(download.getFilename()).setContentType(download.getContentType()).setData(buffer));
-			return message;
-		})).lastOrError();
+		return Observable.fromIterable(fileItemUuids)
+			.concatMapSingle(uuid -> adminClient.findNodeByUuid(projectName, uuid, nodeParams).toSingle())
+			.toMap(NodeResponse::getUuid)
+			.map(itemNodes -> {
+				// copy the form data node, because the given instance is still used by the caller
+				NodeResponse copy = JsonUtil.readValue(formDataNode.toJson(), NodeResponse.class);
+
+				form.getElementsInsideProperties().filter(element -> element instanceof BinaryElement).forEach(element -> {
+					if (element.isList()) {
+						NodeFieldList nodeFieldList = copy.getFields().getNodeFieldList(element.getName());
+						if (nodeFieldList != null && nodeFieldList.getItems() != null) {
+							List<NodeFieldListItem> items = nodeFieldList.getItems().stream()
+								.map(item -> itemNodes.containsKey(item.getUuid()) ? itemNodes.get(item.getUuid()) : item)
+								.collect(Collectors.toList());
+							copy.getFields().put(element.getName(), new NodeFieldListImpl().setItems(items));
+						}
+					} else {
+						NodeField nodeField = copy.getFields().getNodeField(element.getName());
+						if (nodeField != null && itemNodes.containsKey(nodeField.getUuid())) {
+							copy.getFields().put(element.getName(), itemNodes.get(nodeField.getUuid()));
+						}
+					}
+				});
+				return copy;
+			})
+			.onErrorReturn(e -> {
+				log.error("Error while loading binary items of form data {}", formDataNode.getUuid(), e);
+				return formDataNode;
+			});
 	}
 }

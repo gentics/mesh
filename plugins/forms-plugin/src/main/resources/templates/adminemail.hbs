@@ -15,11 +15,15 @@
 	{{#if valueLabel}}
 		{{#each valueLabel}}<li>{{this}}</li>{{/each}}
 	{{else}}
-		{{#each value}}<li>{{this}}</li>{{/each}}
+    {{#if isFile}}
+		  {{#each value}}<li><a href="{{baseUrl}}/{{dataUuid}}/binary/{{../name}}/{{@index}}" download="{{this}}">{{this}}</a></li>{{/each}}
+    {{else}}
+      {{#each value}}<li>{{this}}</li>{{/each}}
+    {{/if}}
 	{{/if}}
 </ul>
 {{else if this.isFile}}
-<a href="{{baseUrl}}/api/forms/forms/{{form.uuid}}/data/{{dataUuid}}/binary/{{this.name}}" download="{{value}}">{{value}}</a>
+<a href="{{baseUrl}}/{{dataUuid}}/binary/{{this.name}}" download="{{value}}">{{value}}</a>
 {{else}}
 	{{#if valueLabel}}
 		{{valueLabel}}
