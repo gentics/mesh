@@ -1,0 +1,1 @@
+Comments Plugin: Publishing and taking offline comments now requires the publish permission on the commented node and is only possible for comments. The requests now also return a response instead of hanging.

@@ -198,6 +198,14 @@ public class TestCommentClient {
 		return updateCommentResponse(comment.getUuid(), req);
 	}
 
+	public Response publishComment(String uuid) {
+		return request("POST", "/comments/" + uuid + "/publish", "");
+	}
+
+	public Response unpublishComment(String uuid) {
+		return request("POST", "/comments/" + uuid + "/unpublish", "");
+	}
+
 	public UserResponse me() {
 		String body;
 		try {
