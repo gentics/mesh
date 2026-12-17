@@ -431,6 +431,13 @@ These endpoints will accept the same query but return a Elasticsearch multi sear
 This is useful if you want to use for example the Elasticsearch highlighing and aggregation features.
 The endpoint will automatically select the needed indices and modify the query in order to add needed permission checks.
 
+Since the permission checks are only added to the `query`, raw search requests of users without admin privileges (including anonymous requests)
+must only contain the following top level elements: `query`, `from`, `size`, `sort`, `_source`, `fields`, `stored_fields`,
+`docvalue_fields`, `script_fields`, `highlight`, `post_filter`, `aggs`, `aggregations`, `track_total_hits`, `track_scores`, `min_score`,
+`search_after`, `timeout`, `terminate_after`, `explain`, `version`, `seq_no_primary_term`, `collapse`, `rescore`, `indices_boost`,
+`runtime_mappings` and `profile`. Aggregations which use documents outside of the query (`global`, `significant_terms`, `significant_text`, and
+`terms` or `multi_terms` with `min_doc_count` set to `0`) are not allowed either. Such requests are rejected with `400 Bad Request`. Users with admin privileges are not restricted.
+
 ==== Index Synchronization
 
 The ```POST {apiLatest}/search/sync``` endpoint can be used to invoke a manual sync of the search index.
