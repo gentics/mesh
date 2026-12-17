@@ -1,5 +1,6 @@
 ---
 title: Mesh Forms Plugin
+description: "Manage forms and their submitted data, with email notifications, polls and CSV export."
 layout: "single"
 ---
 

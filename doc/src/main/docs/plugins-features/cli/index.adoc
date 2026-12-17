@@ -1,6 +1,7 @@
 ---
 aliases: ["/plugins-features/cli/"]
 title: Gentics Mesh CLI
+description: "A command line interface for Gentics Mesh administration tasks."
 image: noun_Keyboard_1063139.svg
 sort-key: 6
 teaser: Give your admins a performance boost with a commandline interface for Gentics Mesh.

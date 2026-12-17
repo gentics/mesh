@@ -1,5 +1,6 @@
 ---
 title: Gentics Mesh React - Basics
+description: "Adapt a basic React application to load its content from Gentics Mesh."
 ---
 
 include::content/mesh/variables.adoc-include[]

@@ -1,5 +1,6 @@
 ---
 title: Mesh Like Plugin
+description: "Let visitors react to content with thumbs-up, up- and downvotes or numeric ratings."
 layout: "single"
 ---
 

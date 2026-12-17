@@ -1,5 +1,6 @@
 ---
 title: Gentics Mesh - GraphQL Library Plugin Guide
+description: "Create a plugin that extends the GraphQL API to query a small library inventory."
 ---
 
 include::content/mesh/variables.adoc-include[]

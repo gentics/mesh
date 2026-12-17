@@ -1,6 +1,7 @@
 ---
 aliases: ["/plugins-features/premium-db/"]
 title: More supported SQL databases for Gentics Mesh
+description: "Use an existing mainstream SQL database as storage for Gentics Mesh."
 icon: fas fa-search
 image: noun_database_1.svg
 sort-key: 9999

@@ -1,5 +1,6 @@
 ---
 title: Authentication Service Plugin API
+description: "Extend authentication and sync users, roles and groups from the claims of the identity provider's tokens."
 ---
 
 include::content/mesh/variables.adoc-include[]

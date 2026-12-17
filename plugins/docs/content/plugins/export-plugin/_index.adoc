@@ -1,5 +1,6 @@
 ---
 title: Mesh Export Plugin
+description: "Export Gentics Mesh content dynamically into CSV files."
 layout: "single"
 ---
 

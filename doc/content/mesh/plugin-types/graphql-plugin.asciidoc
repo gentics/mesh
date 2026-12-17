@@ -1,5 +1,6 @@
 ---
 title: GraphQL Plugin API
+description: "Extend the Gentics Mesh GraphQL API with types provided by a plugin."
 ---
 
 include::content/mesh/variables.adoc-include[]

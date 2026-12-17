@@ -1,5 +1,6 @@
 ---
 title: Long-Term Support
+description: "LTS releases with bugfixes and security updates only, and how long feature releases are supported."
 ---
 
 include::content/mesh/variables.adoc-include[]

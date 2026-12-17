@@ -1,5 +1,6 @@
 ---
 title: Gentics Mesh Hugo Guide
+description: "Build a basic Hugo site for a vehicle inventory with content from Gentics Mesh."
 ---
 
 :icons: font

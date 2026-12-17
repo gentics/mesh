@@ -1,5 +1,6 @@
 ---
 title: Gentics Mesh - API Introduction
+description: "The basics of the Gentics Mesh API: authentication, loading, adding and updating content, WebRoot, GraphQL and uploads."
 ---
 
 include::content/mesh/variables.adoc-include[]

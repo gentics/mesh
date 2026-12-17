@@ -1,5 +1,6 @@
 ---
 title: Mesh Mustread Plugin
+description: "Configure nodes that every user must read and mark them as read per user."
 layout: "single"
 ---
 

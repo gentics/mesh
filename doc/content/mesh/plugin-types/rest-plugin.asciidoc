@@ -1,5 +1,6 @@
 ---
 title: REST Plugin API
+description: "Extend the REST API with global and project-specific plugin routes."
 ---
 
 include::content/mesh/variables.adoc-include[]

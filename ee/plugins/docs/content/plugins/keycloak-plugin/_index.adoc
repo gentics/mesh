@@ -1,5 +1,6 @@
 ---
 title: Mesh Keycloak Plugin
+description: "Process Keycloak access tokens and map Keycloak users and roles onto Gentics Mesh."
 layout: "single"
 ---
 

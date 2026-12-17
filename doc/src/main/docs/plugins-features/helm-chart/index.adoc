@@ -1,6 +1,7 @@
 ---
 aliases: ["/plugins-features/helm-chart/"]
 title: Gentics Mesh Helm Chart
+description: "Install, manage and upgrade Gentics Mesh in a Kubernetes cluster."
 image: noun_businessplan_1013772.svg
 sort-key: 7
 teaser: The best way to install, manage and upgrade Gentics Mesh in a Kubernetes cluster.

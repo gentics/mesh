@@ -1,5 +1,6 @@
 ---
 title: Gentics Mesh React - Event Handling
+description: "Use the Gentics Mesh eventbus to reload React components when content changes."
 ---
 
 include::content/mesh/variables.adoc-include[]
