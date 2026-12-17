@@ -160,7 +160,7 @@
 								<argument>-classpath</argument>
 								<classpath />
 								<argument>com.gentics.mesh.generator.runner.OpenAPISpecGeneratorRunner</argument>
-								<argument>${basedir}/../../doc/src/main/docs/generated</argument>
+								<argument>${project.build.directory}/generated-docs</argument>
 							</arguments>
 						</configuration>
 					</execution>
@@ -210,7 +210,7 @@
 						</goals>
 						<phase>process-resources</phase>
 						<configuration>
-							<inputSpec>${basedir}/../../doc/src/main/docs/generated/api/openapi.yaml</inputSpec>
+							<inputSpec>${project.build.directory}/generated-docs/api/openapi.yaml</inputSpec>
 							<output>${project.build.directory}/generated-sources/openapi</output>
 							<generatorName>java</generatorName>
 							<generateApiDocumentation>false</generateApiDocumentation>

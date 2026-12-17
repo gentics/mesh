@@ -19,8 +19,8 @@ As of now the following RDBMSs are supported as a premium feature:
 ## Mesh Database Connector.
 
 In order to have Gentics Mesh working with a particular database, a database connector module is required. 
-The connector for MariaDB is freely distributed at our link:https://github.com/gentics/mesh/releases/[Github Releases], and its instructions may be found at link:{{<relref "administration-guide.asciidoc">}}#_use_mariadb_connected_container[the administration guide], 
-as well as link:{{<relref "administration-guide.asciidoc">}}#_backup_recovery[the backup/restore section].
+The connector for MariaDB is freely distributed at our link:https://github.com/gentics/mesh/releases/[Github Releases], and its instructions may be found at link:{{<relref "/mesh/administration-guide.asciidoc">}}#_use_mariadb_connected_container[the administration guide], 
+as well as link:{{<relref "/mesh/administration-guide.asciidoc">}}#_backup_recovery[the backup/restore section].
 The connectors for Oracle, Microsoft SQL Server, PostgreSQL require a valid Gentics License. Please contact link:https://www.gentics.com/kontakt.html[Gentics Sales] to get one, and you wiil be provided a database connector JAR file.
 
 ### Examples:

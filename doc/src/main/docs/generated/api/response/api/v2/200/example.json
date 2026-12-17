@@ -1,9 +1,0 @@
-{
-  "meshVersion" : "3.3.3",
-  "meshNodeName" : "Reminiscent Tirtouga",
-  "databaseVendor" : "mariadb",
-  "databaseVersion" : "10.7",
-  "searchVendor" : "elasticsearch",
-  "searchVersion" : "2.4.3",
-  "vertxVersion" : "5.1.5"
-}
