@@ -1,0 +1,1 @@
+Forms Plugin: Admin and user mails now show the file names of uploaded files again. Before, the value of a file upload element was empty, and for elements with multiple files the file names were rendered as "null".
