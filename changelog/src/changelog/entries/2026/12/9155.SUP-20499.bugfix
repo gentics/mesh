@@ -1,0 +1,1 @@
+Search: For users without admin privileges (including anonymous access), raw search requests are now restricted to elements which are covered by the permission checks: elements like `suggest` or `knn` and aggregations which use documents outside of the query (`global`, `significant_terms`, `significant_text`, `terms` with `min_doc_count` 0) are rejected with 400 Bad Request.
