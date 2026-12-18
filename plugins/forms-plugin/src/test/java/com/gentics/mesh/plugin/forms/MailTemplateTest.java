@@ -270,6 +270,53 @@ public class MailTemplateTest {
 	}
 
 	/**
+	 * Test rendering of datetime elements with the admin mail template.
+	 */
+	@Test
+	public void testAdminMailDatetime() throws IOException {
+		doTestDatetime("adminemail");
+	}
+
+	/**
+	 * Test rendering of datetime elements with the user mail template.
+	 */
+	@Test
+	public void testUserMailDatetime() throws IOException {
+		doTestDatetime("useremail");
+	}
+
+	/**
+	 * Render the given template for data posted to the form "datetime_with_mail.json" and check that the selected
+	 * day (and the time, unless the element is "dateOnly") is rendered as it was entered, independent of the offset.
+	 *
+	 * @param templateName The name of the mail template.
+	 */
+	private void doTestDatetime(String templateName) throws IOException {
+		Form form = objectMapper.readValue(
+			IOUtils.toString(MailTemplateTest.class.getResource("datetime_with_mail.json"), StandardCharsets.UTF_8),
+			Form.class);
+
+		NodeResponse formDataNode = new NodeResponse();
+		formDataNode.setUuid("data-uuid");
+		formDataNode.setFields(new FieldMapImpl());
+		formDataNode.getFields().put("date_only", new StringFieldImpl().setString("2026-12-01T00:00:00+01:00"));
+		formDataNode.getFields().put("date_time", new StringFieldImpl().setString("2026-07-01T00:30:00+02:00"));
+
+		Map<String, Object> ctx = new HashMap<>();
+		ctx.put("baseUrl", "http://localhost");
+		ctx.put("form", new JsonObject(form.removeInactiveElements().toJson()));
+		ctx.put("data", form.getReportableFormData(formDataNode, FormElement::isActive, "de"));
+		ctx.put("dataUuid", formDataNode.getUuid());
+
+		String content = renderService.rxRender(ctx, TemplateWrapper.wrap(null, templateName)).blockingGet().toString();
+
+		assertThat(getRows(content)).as("Rendered rows in %s", templateName).containsExactly(
+			new MailRow("Date only element", "01.12.2026", List.of()),
+			new MailRow("Date and time element", "01.07.2026 00:30", List.of()),
+			new MailRow("Empty date element", "", List.of()));
+	}
+
+	/**
 	 * Rendered data row of a mail
 	 * @param label text of the label cell
 	 * @param value text of the value cell

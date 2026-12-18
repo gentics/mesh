@@ -1,0 +1,1 @@
+Forms Plugin: The default admin and user mail templates now show the values of date elements as formatted date (and time, unless the element is "dateOnly") instead of a raw timestamp. The helper "formatDate" now also accepts dates with a time.

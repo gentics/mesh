@@ -1,0 +1,33 @@
+{
+    "schema": {
+        "properties": {
+            "date_only": {
+                "name": "date_only",
+                "type": "datetime",
+                "dateOnly": true
+            },
+            "date_time": {
+                "name": "date_time",
+                "type": "datetime"
+            },
+            "date_empty": {
+                "name": "date_empty",
+                "type": "datetime",
+                "dateOnly": true
+            }
+        }
+    },
+    "uiSchema": {
+        "pages": [
+            {
+                "elements": [
+                    { "type": "property", "id": "date_only", "label": { "de": "Date only element" }, "formGridOptions": { "type": "datetime" } },
+                    { "type": "property", "id": "date_time", "label": { "de": "Date and time element" }, "formGridOptions": { "type": "datetime" } },
+                    { "type": "property", "id": "date_empty", "label": { "de": "Empty date element" }, "formGridOptions": { "type": "datetime" } }
+                ]
+            }
+        ]
+    },
+    "name": "Datetime Form",
+    "type": "generic"
+}
