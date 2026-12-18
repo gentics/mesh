@@ -3,9 +3,11 @@ package com.gentics.mesh.core.branch;
 import static com.gentics.mesh.MeshVersion.CURRENT_API_BASE_PATH;
 import static com.gentics.mesh.assertj.MeshAssertions.assertThat;
 import static com.gentics.mesh.core.data.perm.InternalPermission.CREATE_PERM;
+import static com.gentics.mesh.core.data.perm.InternalPermission.DELETE_PERM;
 import static com.gentics.mesh.core.data.perm.InternalPermission.READ_PERM;
 import static com.gentics.mesh.core.data.perm.InternalPermission.UPDATE_PERM;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_CREATED;
+import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_DELETED;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_MIGRATION_FINISHED;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_MIGRATION_START;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_UPDATED;
@@ -21,6 +23,7 @@ import static com.gentics.mesh.core.rest.common.Permission.READ;
 import static com.gentics.mesh.core.rest.common.Permission.UPDATE;
 import static com.gentics.mesh.core.rest.job.JobStatus.COMPLETED;
 import static com.gentics.mesh.test.ClientHelper.call;
+import static com.gentics.mesh.test.ClientHelper.validateDeletion;
 import static com.gentics.mesh.test.TestDataProvider.INITIAL_BRANCH_NAME;
 import static com.gentics.mesh.test.TestDataProvider.PROJECT_NAME;
 import static com.gentics.mesh.test.TestSize.FULL;
@@ -32,6 +35,7 @@ import static io.netty.handler.codec.http.HttpResponseStatus.NOT_FOUND;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,6 +44,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.tuple.Pair;
@@ -63,6 +68,7 @@ import com.gentics.mesh.core.rest.branch.info.BranchInfoSchemaList;
 import com.gentics.mesh.core.rest.branch.info.BranchMicroschemaInfo;
 import com.gentics.mesh.core.rest.branch.info.BranchSchemaInfo;
 import com.gentics.mesh.core.rest.common.ListResponse;
+import com.gentics.mesh.core.rest.event.branch.BranchMeshEventModel;
 import com.gentics.mesh.core.rest.event.branch.BranchMicroschemaAssignModel;
 import com.gentics.mesh.core.rest.event.branch.BranchSchemaAssignEventModel;
 import com.gentics.mesh.core.rest.event.impl.MeshElementEventModelImpl;
@@ -71,12 +77,18 @@ import com.gentics.mesh.core.rest.job.JobListResponse;
 import com.gentics.mesh.core.rest.job.JobResponse;
 import com.gentics.mesh.core.rest.job.JobStatus;
 import com.gentics.mesh.core.rest.microschema.impl.MicroschemaResponse;
+import com.gentics.mesh.core.rest.node.NodeCreateRequest;
 import com.gentics.mesh.core.rest.node.NodeResponse;
+import com.gentics.mesh.core.rest.node.NodeUpdateRequest;
+import com.gentics.mesh.core.rest.node.version.NodeVersionsResponse;
+import com.gentics.mesh.core.rest.node.version.VersionInfo;
 import com.gentics.mesh.core.rest.node.field.impl.StringFieldImpl;
 import com.gentics.mesh.core.rest.project.ProjectCreateRequest;
 import com.gentics.mesh.core.rest.project.ProjectReference;
+import com.gentics.mesh.core.rest.tag.TagListResponse;
 import com.gentics.mesh.core.rest.schema.MicroschemaReference;
 import com.gentics.mesh.core.rest.schema.SchemaReference;
+import com.gentics.mesh.core.rest.user.NodeReference;
 import com.gentics.mesh.core.rest.schema.SchemaVersionModel;
 import com.gentics.mesh.core.rest.schema.impl.MicroschemaReferenceImpl;
 import com.gentics.mesh.core.rest.schema.impl.SchemaReferenceImpl;
@@ -124,9 +136,12 @@ public class BranchEndpointTest extends AbstractMeshTest implements BasicRestTes
 		}
 	}
 
+	@Test
 	@Override
 	public void testDeleteByUUIDMultithreaded() throws Exception {
-		// Branches can't be deleted
+		String uuid = createBranchWithMigration("ToBeDeleted", false, null).getUuid();
+		validateDeletion(i -> client().deleteBranch(PROJECT_NAME, uuid), 3);
+		call(() -> client().findBranchByUuid(PROJECT_NAME, uuid), NOT_FOUND, "object_not_found_for_uuid", uuid);
 	}
 
 	@Test
@@ -322,10 +337,15 @@ public class BranchEndpointTest extends AbstractMeshTest implements BasicRestTes
 		}, COMPLETED, 1);
 	}
 
+	@Test
 	@Override
 	public void testCreateReadDelete() throws Exception {
-		// TODO Auto-generated method stub
+		BranchResponse created = createBranchWithMigration("ToBeDeleted", false, null);
+		BranchResponse read = call(() -> client().findBranchByUuid(PROJECT_NAME, created.getUuid()));
+		assertThat(read).as("Read branch").hasName("ToBeDeleted").hasUuid(created.getUuid());
 
+		call(() -> client().deleteBranch(PROJECT_NAME, created.getUuid()));
+		call(() -> client().findBranchByUuid(PROJECT_NAME, created.getUuid()), NOT_FOUND, "object_not_found_for_uuid", created.getUuid());
 	}
 
 	@Test
@@ -875,14 +895,192 @@ public class BranchEndpointTest extends AbstractMeshTest implements BasicRestTes
 		assertThat(response.getLatest()).as("Latest flag").isNotNull().isTrue();
 	}
 
+	@Test
 	@Override
 	public void testDeleteByUUID() throws Exception {
-		// TODO Auto-generated method stub
+		BranchResponse branch = createBranchWithMigration("ToBeDeleted", false, null);
+
+		expect(BRANCH_DELETED).match(1, BranchMeshEventModel.class, event -> {
+			assertThat(event.getUuid()).as("Event uuid").isEqualTo(branch.getUuid());
+			assertThat(event.getName()).as("Event name").isEqualTo("ToBeDeleted");
+			assertThat(event.getProject().getUuid()).as("Event project").isEqualTo(projectUuid());
+		});
+
+		call(() -> client().deleteBranch(PROJECT_NAME, branch.getUuid()));
+		awaitEvents();
+
+		call(() -> client().findBranchByUuid(PROJECT_NAME, branch.getUuid()), NOT_FOUND, "object_not_found_for_uuid", branch.getUuid());
+		BranchListResponse list = call(() -> client().findBranches(PROJECT_NAME));
+		assertThat(list.getData()).as("Remaining branches").extracting(BranchResponse::getUuid).containsExactly(initialBranchUuid());
+		assertNull("The branch must be removed from the database",
+			tx(tx -> {
+				return tx.branchDao().findByUuid(tx.projectDao().findByUuid(projectUuid()), branch.getUuid());
+			}));
 	}
 
+	@Test
 	@Override
 	public void testDeleteByUUIDWithNoPermission() throws Exception {
-		// TODO Auto-generated method stub
+		BranchResponse branch = createBranchWithMigration("ToBeDeleted", false, null);
+		tx(tx -> {
+			RoleDao roleDao = tx.roleDao();
+			HibBranch hibBranch = tx.branchDao().findByUuid(project(), branch.getUuid());
+			roleDao.revokePermissions(role(), hibBranch, DELETE_PERM);
+		});
+
+		call(() -> client().deleteBranch(PROJECT_NAME, branch.getUuid()), FORBIDDEN, "error_missing_perm", branch.getUuid(),
+			DELETE_PERM.getRestPerm().getName());
+		call(() -> client().findBranchByUuid(PROJECT_NAME, branch.getUuid()));
+	}
+
+	@Test
+	public void testDeleteLatestBranch() {
+		BranchResponse latest = createBranchWithMigration("Latest", true, null);
+
+		call(() -> client().deleteBranch(PROJECT_NAME, latest.getUuid()), BAD_REQUEST, "branch_error_delete_latest", "Latest");
+		call(() -> client().findBranchByUuid(PROJECT_NAME, latest.getUuid()));
+	}
+
+	@Test
+	public void testDeleteLastBranch() {
+		// the only branch of the project is always the latest branch
+		call(() -> client().deleteBranch(PROJECT_NAME, initialBranchUuid()), BAD_REQUEST, "branch_error_delete_latest", INITIAL_BRANCH_NAME);
+		call(() -> client().findBranchByUuid(PROJECT_NAME, initialBranchUuid()));
+	}
+
+	@Test
+	public void testDeleteBaseBranch() {
+		BranchResponse base = createBranchWithMigration("Base", false, null);
+		BranchResponse next = createBranchWithMigration("Next", false, base.getUuid());
+
+		call(() -> client().deleteBranch(PROJECT_NAME, base.getUuid()), BAD_REQUEST, "branch_error_delete_has_next_branches", "Base");
+		call(() -> client().findBranchByUuid(PROJECT_NAME, base.getUuid()));
+
+		// after deleting the next branch, the base branch can be deleted
+		call(() -> client().deleteBranch(PROJECT_NAME, next.getUuid()));
+		call(() -> client().deleteBranch(PROJECT_NAME, base.getUuid()));
+		call(() -> client().findBranchByUuid(PROJECT_NAME, base.getUuid()), NOT_FOUND, "object_not_found_for_uuid", base.getUuid());
+	}
+
+	@Test
+	public void testDeleteBranchContents() {
+		String initialUuid = initialBranchUuid();
+		String parentUuid = tx(() -> folder("2015").getUuid());
+		String redTagUuid = tx(() -> tag("red").getUuid());
+		String blueTagUuid = tx(() -> tag("blue").getUuid());
+
+		// node, which exists in the initial branch (and will be shared with the new branch)
+		NodeResponse shared = createFolder(parentUuid, initialUuid, "shared");
+		call(() -> client().publishNode(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(initialUuid)));
+		call(() -> client().addTagToNode(PROJECT_NAME, shared.getUuid(), redTagUuid, new VersioningParametersImpl().setBranch(initialUuid)));
+
+		BranchResponse branch = createBranchWithMigration("ToBeDeleted", false, null);
+		String branchUuid = branch.getUuid();
+
+		// state of the shared node in the initial branch before modifying the new branch
+		NodeResponse sharedBefore = call(() -> client().findNodeByUuid(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(initialUuid).draft()));
+		NodeVersionsResponse versionsBefore = call(() -> client().listNodeVersions(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(initialUuid)));
+		TagListResponse tagsBefore = call(() -> client().findTagsForNode(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(initialUuid)));
+
+		// modify the shared node in the new branch (new versions on top of the shared version) and tag it there
+		NodeUpdateRequest update = new NodeUpdateRequest();
+		update.setLanguage("en");
+		update.setVersion(sharedBefore.getVersion());
+		update.getFields().put("name", new StringFieldImpl().setString("changed in branch"));
+		call(() -> client().updateNode(PROJECT_NAME, shared.getUuid(), update, new VersioningParametersImpl().setBranch(branchUuid)));
+		call(() -> client().publishNode(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(branchUuid)));
+		call(() -> client().addTagToNode(PROJECT_NAME, shared.getUuid(), blueTagUuid, new VersioningParametersImpl().setBranch(branchUuid)));
+
+		// node, which only exists in the new branch
+		NodeResponse branchOnly = createFolder(parentUuid, branchUuid, "branchonly");
+		call(() -> client().publishNode(PROJECT_NAME, branchOnly.getUuid(), new VersioningParametersImpl().setBranch(branchUuid)));
+
+		call(() -> client().deleteBranch(PROJECT_NAME, branchUuid));
+
+		// the node, which only existed in the deleted branch, is gone
+		assertNull("The node, which only existed in the deleted branch, must be deleted",
+			tx(tx -> {
+				return tx.nodeDao().findByUuid(tx.projectDao().findByUuid(projectUuid()), branchOnly.getUuid());
+			}));
+
+		// the shared node is unchanged in the initial branch
+		NodeResponse sharedAfter = call(() -> client().findNodeByUuid(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(initialUuid).draft()));
+		assertEquals("Draft version in the initial branch", sharedBefore.getVersion(), sharedAfter.getVersion());
+		assertEquals("Name in the initial branch", "shared", sharedAfter.getFields().getStringField("name").getString());
+		NodeResponse sharedPublished = call(() -> client().findNodeByUuid(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(initialUuid).published()));
+		assertEquals("Published name in the initial branch", "shared", sharedPublished.getFields().getStringField("name").getString());
+
+		// the version history in the initial branch is intact
+		NodeVersionsResponse versionsAfter = call(() -> client().listNodeVersions(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(initialUuid)));
+		assertEquals("Versions in the initial branch", describeVersions(versionsBefore), describeVersions(versionsAfter));
+		// the version, which was the root of the deleted branch, is no longer a branch root. The branch root flags of all other versions are unchanged
+		Map<String, Boolean> branchRootsBefore = versionsBefore.getVersions().get("en").stream()
+			.collect(Collectors.toMap(VersionInfo::getVersion, VersionInfo::getBranchRoot));
+		Map<String, Boolean> branchRootsAfter = versionsAfter.getVersions().get("en").stream()
+			.collect(Collectors.toMap(VersionInfo::getVersion, VersionInfo::getBranchRoot));
+		assertEquals("Branch root flag of the root version of the deleted branch before deletion", true, branchRootsBefore.get(sharedBefore.getVersion()));
+		Map<String, Boolean> expectedBranchRootsAfter = new HashMap<>(branchRootsBefore);
+		expectedBranchRootsAfter.put(sharedBefore.getVersion(), false);
+		assertEquals("Branch root flags after deletion", expectedBranchRootsAfter, branchRootsAfter);
+
+		// the tags in the initial branch are intact
+		TagListResponse tagsAfter = call(() -> client().findTagsForNode(PROJECT_NAME, shared.getUuid(), new VersioningParametersImpl().setBranch(initialUuid)));
+		assertThat(tagsAfter.getData()).as("Tags in the initial branch").extracting(t -> t.getUuid())
+			.containsExactlyInAnyOrderElementsOf(tagsBefore.getData().stream().map(t -> t.getUuid()).collect(Collectors.toList()));
+		assertThat(tagsAfter.getData()).as("Tags in the initial branch").extracting(t -> t.getUuid()).doesNotContain(blueTagUuid);
+	}
+
+	/**
+	 * Describe the versions of the response (language, version number, creation, creator, draft and published flag), without the branch root flag.
+	 *
+	 * @param response versions response
+	 * @return list of version descriptions
+	 */
+	private List<String> describeVersions(NodeVersionsResponse response) {
+		return response.getVersions().entrySet().stream()
+			.flatMap(entry -> entry.getValue().stream()
+				.map(v -> String.join("|", entry.getKey(), v.getVersion(), v.getCreated(), v.getCreator().getUuid(),
+					String.valueOf(v.getDraft()), String.valueOf(v.getPublished()))))
+			.sorted()
+			.collect(Collectors.toList());
+	}
+
+	/**
+	 * Create a branch and wait for the branch migration to finish.
+	 *
+	 * @param name name of the branch
+	 * @param latest whether the branch shall become the latest branch
+	 * @param baseBranchUuid optional uuid of the base branch (null for the latest branch)
+	 * @return created branch
+	 */
+	private BranchResponse createBranchWithMigration(String name, boolean latest, String baseBranchUuid) {
+		BranchCreateRequest request = new BranchCreateRequest();
+		request.setName(name);
+		request.setLatest(latest);
+		if (baseBranchUuid != null) {
+			request.setBaseBranch(new BranchReference().setUuid(baseBranchUuid));
+		}
+		AtomicReference<BranchResponse> created = new AtomicReference<>();
+		waitForJob(() -> created.set(call(() -> client().createBranch(PROJECT_NAME, request))));
+		return created.get();
+	}
+
+	/**
+	 * Create a folder node in the given branch.
+	 *
+	 * @param parentUuid uuid of the parent node
+	 * @param branchUuid uuid of the branch
+	 * @param name name of the folder
+	 * @return created node
+	 */
+	private NodeResponse createFolder(String parentUuid, String branchUuid, String name) {
+		NodeCreateRequest request = new NodeCreateRequest();
+		request.setParentNode(new NodeReference().setUuid(parentUuid));
+		request.setSchema(new SchemaReferenceImpl().setName("folder"));
+		request.setLanguage("en");
+		request.getFields().put("name", new StringFieldImpl().setString(name));
+		request.getFields().put("slug", new StringFieldImpl().setString(name));
+		return call(() -> client().createNode(PROJECT_NAME, request, new VersioningParametersImpl().setBranch(branchUuid)));
 	}
 
 	// Tests for assignment of schema versions to branchs

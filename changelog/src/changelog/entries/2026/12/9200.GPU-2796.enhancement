@@ -1,0 +1,1 @@
+Core: Branches are now deletable, except: latest project branch, last remaining project branch, the base for another remaining branch.

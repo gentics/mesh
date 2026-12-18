@@ -3,6 +3,8 @@ package com.gentics.mesh.search.verticle.eventhandler;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_CREATED;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_DELETED;
 import static com.gentics.mesh.core.rest.MeshEvent.BRANCH_UPDATED;
+import static com.gentics.mesh.core.rest.common.ContainerType.DRAFT;
+import static com.gentics.mesh.core.rest.common.ContainerType.PUBLISHED;
 import static com.gentics.mesh.search.verticle.eventhandler.Util.requireType;
 import static com.gentics.mesh.search.verticle.eventhandler.Util.toRequests;
 
@@ -15,8 +17,10 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 
 import com.gentics.mesh.core.data.branch.HibBranch;
+import com.gentics.mesh.core.data.dao.ContentDao;
 import com.gentics.mesh.core.data.project.HibProject;
 import com.gentics.mesh.core.data.search.index.IndexInfo;
+import com.gentics.mesh.core.data.search.request.DropIndexRequest;
 import com.gentics.mesh.core.data.search.request.SearchRequest;
 import com.gentics.mesh.core.rest.MeshEvent;
 import com.gentics.mesh.core.rest.event.MeshProjectElementEventModel;
@@ -46,10 +50,17 @@ public class BranchEventHandler implements EventHandler {
 		return Flowable.defer(() -> {
 			MeshProjectElementEventModel model = requireType(MeshProjectElementEventModel.class, messageEvent.message);
 			if (messageEvent.event == BRANCH_DELETED) {
-				//NodeGraphFieldContainer.composeIndexName(model.getProject().getUuid(), model.getUuid(), "*", DRAFT);
-				//NodeGraphFieldContainer.composeIndexName(model.getProject().getUuid(), model.getUuid(), "*", PUBLISH);
-				//TODO Implement the drop of the node indices. We need to drop all indices of the branch.
-				return Flowable.empty();
+				// drop all node indices of the branch. When the whole project was deleted, the project delete handler drops all node indices of the project
+				String projectUuid = model.getProject().getUuid();
+				boolean projectExists = helper.getDb().transactional(tx -> {
+					return tx.projectDao().findByUuid(projectUuid) != null;
+				}).runInNewTx();
+				if (!projectExists) {
+					return Flowable.empty();
+				}
+				return Flowable.just(
+					new DropIndexRequest(ContentDao.composeIndexPattern(projectUuid, model.getUuid(), DRAFT)),
+					new DropIndexRequest(ContentDao.composeIndexPattern(projectUuid, model.getUuid(), PUBLISHED)));
 			} else {
 				Map<String, Optional<IndexInfo>> map = helper.getDb().transactional(tx -> {
 					HibProject project = tx.projectDao().findByUuid(model.getProject().getUuid());

@@ -382,6 +382,30 @@ public interface PersistingBranchDao extends BranchDao, PersistingRootDao<HibPro
 	}
 
 	@Override
+	default void deleteWithContent(HibProject project, HibBranch branch) {
+		if (branch.getUuid().equals(getLatestBranch(project).getUuid())) {
+			throw error(BAD_REQUEST, "branch_error_delete_latest", branch.getName());
+		}
+		if (!branch.getNextBranches().isEmpty()) {
+			throw error(BAD_REQUEST, "branch_error_delete_has_next_branches", branch.getName());
+		}
+
+		// create the event before deleting the content, which may detach the branch from the persistence context
+		CommonTx.get().batch().add(branch.onDeleted());
+		HibBranch toDelete = deleteBranchContent(project, branch);
+		deletePersisted(project, toDelete);
+	}
+
+	/**
+	 * Delete all content (nodes, contents, tags, ...) which is related only to the given branch. Content shared with other branches is kept.
+	 *
+	 * @param project
+	 * @param branch
+	 * @return the branch instance to be used for deleting the branch itself
+	 */
+	HibBranch deleteBranchContent(HibProject project, HibBranch branch);
+
+	@Override
 	default HibJob assignSchemaVersion(HibBranch branch, HibUser user, HibSchemaVersion schemaVersion, EventQueueBatch batch) {
 		JobDao jobDao = Tx.get().jobDao();
 		SchemaDao schemaDao = Tx.get().schemaDao();

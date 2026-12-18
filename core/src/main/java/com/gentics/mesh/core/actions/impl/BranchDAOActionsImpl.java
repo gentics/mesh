@@ -81,7 +81,8 @@ public class BranchDAOActionsImpl implements BranchDAOActions {
 
 	@Override
 	public void delete(Tx tx, HibBranch element) {
-		throw new RuntimeException("Branches are currently not deletable");
+		BranchDao branchDao = tx.branchDao();
+		branchDao.deleteWithContent(element.getProject(), element);
 	}
 
 	@Override

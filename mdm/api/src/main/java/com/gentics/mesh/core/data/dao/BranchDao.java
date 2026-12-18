@@ -173,4 +173,14 @@ public interface BranchDao extends DaoTransformable<HibBranch, BranchResponse>, 
 	 * @return result of microschema version edges
 	 */
 	Result<? extends HibBranchMicroschemaVersion> findActiveMicroschemaVersionEdges(HibBranch branch);
+
+	/**
+	 * Delete the branch and all data (nodes, contents, tags, search indices), which is only related to that branch. Data shared with other
+	 * branches is kept. The latest branch (which also covers the last remaining branch of the project) and branches, which are the previous
+	 * branch of other branches cannot be deleted.
+	 *
+	 * @param project project of the branch
+	 * @param branch branch to delete
+	 */
+	void deleteWithContent(HibProject project, HibBranch branch);
 }
