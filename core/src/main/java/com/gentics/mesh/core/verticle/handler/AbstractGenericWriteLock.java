@@ -10,12 +10,15 @@ import com.gentics.mesh.context.InternalActionContext;
 import com.gentics.mesh.core.db.cluster.ClusterManager;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.metric.MetricsService;
+import com.gentics.mesh.tracing.MeshTracing;
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
 
 import dagger.Lazy;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Timer;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.Span;
 
 /**
  * Generic application-based implementation of the WriteLock.
@@ -33,6 +36,11 @@ public abstract class AbstractGenericWriteLock implements WriteLock {
 	protected final Timer writeLockTimer;
 	protected final Counter timeoutCount;
 	protected final ClusterManager clusterManager;
+
+	/**
+	 * Span attribute of the write lock span: whether waiting for the lock timed out
+	 */
+	private static final AttributeKey<Boolean> WRITE_LOCK_TIMEOUT = AttributeKey.booleanKey("mesh.write_lock.timeout");
 
 	public AbstractGenericWriteLock(MeshOptions options, Lazy<HazelcastInstance> hazelcast, MetricsService metricsService, ClusterManager clusterManager) {
 		this.options = options;
@@ -77,6 +85,7 @@ public abstract class AbstractGenericWriteLock implements WriteLock {
 		} else {
 			if (isSyncWrites()) {
 				Timer.Sample timer = Timer.start();
+				Span span = MeshTracing.startSpan("Wait for write lock");
 				long timeout = getSyncWritesTimeoutMillis();
 				if (isClustered) {
 					try {
@@ -90,25 +99,31 @@ public abstract class AbstractGenericWriteLock implements WriteLock {
 							boolean isTimeout = !clusterLock.tryLock(hazelcast.get().getName(), timeout, TimeUnit.MILLISECONDS);
 							if (isTimeout) {
 								timeoutCount.increment();
+								span.setAttribute(WRITE_LOCK_TIMEOUT, true);
 								throw new RuntimeException("Got timeout while waiting for write lock.");
 							}
 						}
 					} catch (InterruptedException e) {
+						MeshTracing.recordError(span, e);
 						throw new RuntimeException(e);
 					} finally {
 						timer.stop(writeLockTimer);
+						span.end();
 					}
 				} else {
 					try {
 						boolean isTimeout = !localLock.tryAcquire(timeout, TimeUnit.MILLISECONDS);
 						if (isTimeout) {
 							timeoutCount.increment();
+							span.setAttribute(WRITE_LOCK_TIMEOUT, true);
 							throw new RuntimeException("Got timeout while waiting for write lock.");
 						}
 					} catch (InterruptedException e) {
+						MeshTracing.recordError(span, e);
 						throw new RuntimeException(e);
 					} finally {
 						timer.stop(writeLockTimer);
+						span.end();
 					}
 				}
 			}

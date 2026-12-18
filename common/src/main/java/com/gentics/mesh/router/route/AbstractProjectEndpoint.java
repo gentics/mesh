@@ -27,4 +27,9 @@ public abstract class AbstractProjectEndpoint extends AbstractInternalEndpoint {
 		localRouter = rs.root().apiRouter().projectsRouter().projectRouter().getOrCreate(basePath);
 	}
 
+	@Override
+	protected String getRoutePrefix() {
+		return "/:project" + super.getRoutePrefix();
+	}
+
 }

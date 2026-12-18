@@ -140,6 +140,7 @@ import com.gentics.mesh.rest.client.impl.EmptyResponse;
 import com.gentics.mesh.search.index.AdminIndexHandler;
 import com.gentics.mesh.util.UUIDUtil;
 
+import io.opentelemetry.context.Context;
 import io.reactivex.Single;
 import io.vertx.core.Future;
 import io.vertx.core.MultiMap;
@@ -1264,7 +1265,8 @@ public class MeshLocalClientImpl implements MeshLocalClient {
 
 			fieldAPIHandler.handleUpdateField(ac, nodeUuid, fieldKey, attributes);
 		};
-		new Thread(task).start();
+		// Keep the tracing context of the caller in the new thread
+		new Thread(Context.current().wrap(task)).start();
 		return new MeshLocalRequestImpl<>(ac.getFuture());
 	}
 
@@ -1317,7 +1319,8 @@ public class MeshLocalClientImpl implements MeshLocalClient {
 		Runnable task = () -> {
 			s3fieldAPIHandler.handleUpdateField(ac, nodeUuid, fieldKey);
 		};
-		new Thread(task).start();
+		// Keep the tracing context of the caller in the new thread
+		new Thread(Context.current().wrap(task)).start();
 		return new MeshLocalRequestImpl<>(ac.getFuture());
 	}
 
@@ -1331,7 +1334,8 @@ public class MeshLocalClientImpl implements MeshLocalClient {
 		Runnable task = () -> {
 			s3BinaryMetadataExtractionHandler.handleMetadataExtraction(ac, nodeUuid, fieldKey);
 		};
-		new Thread(task).start();
+		// Keep the tracing context of the caller in the new thread
+		new Thread(Context.current().wrap(task)).start();
 		return new MeshLocalRequestImpl<>(ac.getFuture());
 	}
 

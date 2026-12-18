@@ -6,6 +6,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import io.reactivex.Completable;
 import io.vertx.core.AbstractVerticle;
 import io.vertx.core.eventbus.Message;
@@ -47,15 +49,19 @@ public abstract class AbstractJobVerticle extends AbstractVerticle {
 
 	private void registerJobHandler() {
 		jobConsumer = vertx.eventBus().consumer(getJobAdress(), message -> {
-			// execute blocking, because the verticle itself is not a worker verticle (any more)
-			vertx.executeBlocking(() -> {
-				invokeJobAction(message);
-				return null;
-			}).andThen(rh -> {
-				if (rh.failed()) {
-					log.error(messageToString(message));
-				}
-			});
+			// The OpenTelemetry agent propagates the context of the sender (e.g. the request, which enqueued a job) to this
+			// consumer. The jobs are not part of that trace (they start traces of their own), so start from the root context.
+			try (Scope scope = Context.root().makeCurrent()) {
+				// execute blocking, because the verticle itself is not a worker verticle (any more)
+				vertx.executeBlocking(() -> {
+					invokeJobAction(message);
+					return null;
+				}).andThen(rh -> {
+					if (rh.failed()) {
+						log.error(messageToString(message));
+					}
+				});
+			}
 		});
 	}
 

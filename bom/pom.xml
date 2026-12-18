@@ -309,6 +309,27 @@
 				<artifactId>mockito-core</artifactId>
 				<version>2.18.3</version>
 			</dependency>
+			<!-- Tracing (bridged to the OpenTelemetry Java agent, no-op without the agent) -->
+			<dependency>
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-api</artifactId>
+				<version>${otel.api.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.opentelemetry.instrumentation</groupId>
+				<artifactId>opentelemetry-instrumentation-api</artifactId>
+				<version>${otel.javaagent.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.opentelemetry</groupId>
+				<artifactId>opentelemetry-sdk-testing</artifactId>
+				<version>${otel.api.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.opentelemetry.javaagent</groupId>
+				<artifactId>opentelemetry-testing-common</artifactId>
+				<version>${otel.javaagent.version}-alpha</version>
+			</dependency>
 			<dependency>
 				<groupId>com.jayway.jsonpath</groupId>
 				<artifactId>json-path</artifactId>
@@ -576,6 +597,11 @@
 			<dependency>
 				<groupId>com.gentics.mesh</groupId>
 				<artifactId>mesh-server</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.gentics.mesh</groupId>
+				<artifactId>mesh-otel-extension</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 			<dependency>

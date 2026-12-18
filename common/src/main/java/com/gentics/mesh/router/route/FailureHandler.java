@@ -23,6 +23,7 @@ import com.gentics.mesh.etc.config.HttpServerConfig;
 import com.gentics.mesh.json.JsonUtil;
 import com.gentics.mesh.json.MeshJsonException;
 import com.gentics.mesh.monitor.liveness.LivenessManager;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import io.vertx.core.Handler;
 import io.vertx.core.VertxException;
@@ -75,6 +76,7 @@ public class FailureHandler implements Handler<RoutingContext> {
 
 	@Override
 	public void handle(RoutingContext rc) {
+		MeshTracing.recordException(rc, rc.failure());
 		InternalActionContext ac = new InternalRoutingActionContextImpl(rc);
 		if (isSilentError(rc)) {
 			log.trace("Silenced error: ", rc.failure());

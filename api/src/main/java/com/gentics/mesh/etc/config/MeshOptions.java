@@ -44,6 +44,8 @@ public abstract class MeshOptions implements Option {
 	public static final String MESH_MAX_PURGE_BATCH_SIZE = "MESH_MAX_PURGE_BATCH_SIZE";
 	public static final String MESH_MAX_MIGRATION_BATCH_SIZE = "MESH_MAX_MIGRATION_BATCH_SIZE";
 	public static final String MESH_MIGRATION_TRIGGER_INTERVAL = "MESH_MIGRATION_TRIGGER_INTERVAL";
+	public static final String MESH_TRACING_MAX_BATCH_SPANS = "MESH_TRACING_MAX_BATCH_SPANS";
+	public static final String MESH_TRACING_DETAILED_BATCHES = "MESH_TRACING_DETAILED_BATCHES";
 
 
 	// TODO remove this setting. There should not be a default max depth. This is no longer needed once we remove the expand all parameter
@@ -151,6 +153,16 @@ public abstract class MeshOptions implements Option {
 	@JsonPropertyDescription("Interval in ms for the automatic migration job trigger. Setting this to a non-positive value will disable automatic job triggering.")
 	@EnvironmentVariable(name = MESH_MIGRATION_TRIGGER_INTERVAL, description = "Override the migration trigger interval")
 	private long migrationTriggerInterval = DEFAULT_MIGRATION_TRIGGER_INTERVAL;
+
+	@JsonProperty(required = false)
+	@JsonPropertyDescription("Tracing: the maximum number of batch spans per migration job or index sync (one span per migration batch or index sync bucket). Further batches are summarized in one span per 100 batches. Only used with the OpenTelemetry Java agent. Default: 1000")
+	@EnvironmentVariable(name = MESH_TRACING_MAX_BATCH_SPANS, description = "Override the maximum number of traced batch spans per job or index sync.")
+	private int tracingMaxBatchSpans = 1000;
+
+	@JsonProperty(required = false)
+	@JsonPropertyDescription("Tracing: the number of batches per migration job or index sync, whose child spans (transactions, database statements, requests to Elasticsearch) are traced. Only used with the OpenTelemetry Java agent. Default: 5")
+	@EnvironmentVariable(name = MESH_TRACING_DETAILED_BATCHES, description = "Override the number of batches per job or index sync, which are traced with their child spans.")
+	private int tracingDetailedBatches = 5;
 
 	@JsonProperty(required = false)
 	@EnvironmentVariable(name = MESH_SERVE_OPENAPI_ENV, description = "Serve OpenAPI specification under `/openapi*` endpoints. Default: true")
@@ -573,6 +585,34 @@ public abstract class MeshOptions implements Option {
 	@Setter
 	public MeshOptions setMigrationTriggerInterval(long migrationTriggerInterval) {
 		this.migrationTriggerInterval = migrationTriggerInterval;
+		return this;
+	}
+
+	/**
+	 * Get the maximum number of batch spans per migration job or index sync.
+	 * @return maximum number of batch spans
+	 */
+	public int getTracingMaxBatchSpans() {
+		return tracingMaxBatchSpans;
+	}
+
+	@Setter
+	public MeshOptions setTracingMaxBatchSpans(int tracingMaxBatchSpans) {
+		this.tracingMaxBatchSpans = tracingMaxBatchSpans;
+		return this;
+	}
+
+	/**
+	 * Get the number of batches per migration job or index sync, which are traced with their child spans.
+	 * @return number of detailed batches
+	 */
+	public int getTracingDetailedBatches() {
+		return tracingDetailedBatches;
+	}
+
+	@Setter
+	public MeshOptions setTracingDetailedBatches(int tracingDetailedBatches) {
+		this.tracingDetailedBatches = tracingDetailedBatches;
 		return this;
 	}
 

@@ -33,9 +33,11 @@ import com.gentics.mesh.search.index.MappingProvider;
 import com.gentics.mesh.search.index.metric.SyncMeters;
 import com.gentics.mesh.search.index.metric.SyncMetersFactory;
 import com.gentics.mesh.search.verticle.eventhandler.MeshHelper;
+import com.gentics.mesh.tracing.BatchTracing;
 import com.google.common.collect.MapDifference;
 import com.google.common.collect.Maps;
 
+import io.opentelemetry.api.common.AttributeKey;
 import io.reactivex.Completable;
 import io.reactivex.Flowable;
 import io.reactivex.Observable;
@@ -70,6 +72,23 @@ public abstract class AbstractIndexHandler<T extends HibBaseElement> implements 
 
 	protected final int syncFetchBatchSize;
 
+	/**
+	 * Span attribute of the bucket span of the index sync: the number of documents to be inserted
+	 */
+	protected static final AttributeKey<Long> SYNC_INSERTS = AttributeKey.longKey("mesh.sync.inserts");
+
+	/**
+	 * Span attribute of the bucket span of the index sync: the number of documents to be updated
+	 */
+	protected static final AttributeKey<Long> SYNC_UPDATES = AttributeKey.longKey("mesh.sync.updates");
+
+	/**
+	 * Span attribute of the bucket span of the index sync: the number of documents to be deleted
+	 */
+	protected static final AttributeKey<Long> SYNC_DELETES = AttributeKey.longKey("mesh.sync.deletes");
+
+	protected final MeshOptions options;
+
 	public AbstractIndexHandler(SearchProvider searchProvider, Database db, MeshHelper helper, MeshOptions options,
 		SyncMetersFactory syncMetersFactory, BucketManager bucketManager, Compliance compliance) {
 		this.searchProvider = searchProvider;
@@ -79,6 +98,7 @@ public abstract class AbstractIndexHandler<T extends HibBaseElement> implements 
 		this.meters = syncMetersFactory.createSyncMetric(getType());
 		this.bucketManager = bucketManager;
 		this.syncFetchBatchSize = options.getSearchOptions().getSyncFetchBatchSize();
+		this.options = options;
 	}
 
 	@Override
@@ -99,10 +119,15 @@ public abstract class AbstractIndexHandler<T extends HibBaseElement> implements 
 			// Sync each bucket individually
 			Flowable<Bucket> buckets = bucketManager.getBuckets(getTotalCountFromGraph());
 			log.debug("Handling index sync on handler: {}", getClass().getName());
-			return buckets.flatMap(bucket -> {
-				log.info("Handling sync of {" + bucket + "}");
-				return diffAndSync(indexName, projectUuid, bucket);
-			}, 1);
+			return Flowable.defer(() -> {
+				// with tracing, each bucket gets a span (with child spans only for the first buckets of the sync, see BatchTracing)
+				BatchTracing batches = new BatchTracing("Index sync bucket", "Index sync buckets", options.getTracingMaxBatchSpans(),
+					options.getTracingDetailedBatches());
+				return buckets.flatMap(bucket -> {
+					log.info("Handling sync of {" + bucket + "}");
+					return batches.trace(diffAndSync(indexName, projectUuid, bucket));
+				}, 1).doFinally(batches::end);
+			});
 		} else {
 			return Flowable.empty();
 		}
@@ -138,6 +163,10 @@ public abstract class AbstractIndexHandler<T extends HibBaseElement> implements 
 
 				log.info("Pending insertions on {" + indexName + "}: " + needInsertionInES.size());
 				log.info("Pending removals on {" + indexName + "}: " + needRemovalInES.size());
+
+				BatchTracing.addToCurrent(SYNC_INSERTS, needInsertionInES.size());
+				BatchTracing.addToCurrent(SYNC_UPDATES, needUpdateInEs.size());
+				BatchTracing.addToCurrent(SYNC_DELETES, needRemovalInES.size());
 
 				meters.getInsertMeter().addPending(needInsertionInES.size());
 				meters.getUpdateMeter().addPending((needUpdateInEs.size()));

@@ -46,6 +46,7 @@ import com.gentics.mesh.core.rest.error.NotModifiedException;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.event.EventQueueBatch;
 import com.gentics.mesh.parameter.PagingParameters;
+import com.gentics.mesh.tracing.MeshTracing;
 import com.gentics.mesh.util.UUIDUtil;
 import com.gentics.mesh.util.ValidationUtil;
 
@@ -57,6 +58,11 @@ import io.vertx.ext.web.RoutingContext;
  */
 @Singleton
 public class HandlerUtilities {
+
+	/**
+	 * Name of the span covering the transformation of elements to their REST models
+	 */
+	public static final String TRANSFORM_SPAN = "Transform to REST";
 
 	private static final Logger log = LoggerFactory.getLogger(HandlerUtilities.class);
 
@@ -213,12 +219,12 @@ public class HandlerUtilities {
 				if (element != null) {
 					final T updateElement = element;
 					actions.update(tx, updateElement, ac, bac.batch());
-					RM model = actions.transformToRestSync(tx, updateElement, ac, 0);
+					RM model = MeshTracing.inSpan(TRANSFORM_SPAN, () -> actions.transformToRestSync(tx, updateElement, ac, 0));
 					return model;
 				} else {
 					created.set(true);
 					T createdElement =  actions.create(tx, ac, bac.batch(), uuid);
-					RM model = actions.transformToRestSync(tx, createdElement, ac, 0);
+					RM model = MeshTracing.inSpan(TRANSFORM_SPAN, () -> actions.transformToRestSync(tx, createdElement, ac, 0));
 					String path = actions.getAPIPath(tx, ac, createdElement);
 					ac.setLocation(path);
 					return model;
@@ -273,7 +279,7 @@ public class HandlerUtilities {
 					throw new NotModifiedException();
 				}
 			}
-			return actions.transformToRestSync(tx, element, ac, 0);
+			return MeshTracing.inSpan(TRANSFORM_SPAN, () -> actions.transformToRestSync(tx, element, ac, 0));
 		}, model -> ac.send(model, OK));
 	}
 
@@ -320,7 +326,7 @@ public class HandlerUtilities {
 					throw new NotModifiedException();
 				}
 			}
-			return pageTransformer.transformToRestSync(page, ac, 0);
+			return MeshTracing.inSpan(TRANSFORM_SPAN, () -> pageTransformer.transformToRestSync(page, ac, 0));
 		}, m -> ac.send(m, OK));
 	}
 

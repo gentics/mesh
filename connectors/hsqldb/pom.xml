@@ -15,6 +15,11 @@
 
 	<name>Gentics Mesh - HSQLDB connector</name>
 
+	<properties>
+		<!-- Port of the OTLP receiver of the tracing tests (execution "tracing-tests") -->
+		<tracing.otlp.port>24318</tracing.otlp.port>
+	</properties>
+
 	<dependencies>
 		<dependency>
 			<groupId>com.gentics.mesh</groupId>
@@ -63,6 +68,38 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-dependency-plugin</artifactId>
 				<executions>
+					<execution>
+						<!-- The OpenTelemetry Java agent and the Mesh extension for the execution "tracing-tests" of the surefire plugin -->
+						<?m2e ignore?>
+						<id>copy-otel-javaagent</id>
+						<phase>process-test-resources</phase>
+						<goals>
+							<goal>copy</goal>
+						</goals>
+						<configuration>
+							<skip>${skip.hsqlmemory.tests}</skip>
+							<artifactItems>
+								<artifactItem>
+									<groupId>io.opentelemetry.javaagent</groupId>
+									<artifactId>opentelemetry-javaagent</artifactId>
+									<version>${otel.javaagent.version}</version>
+									<type>jar</type>
+									<overWrite>true</overWrite>
+									<outputDirectory>${project.build.directory}/otel</outputDirectory>
+									<destFileName>opentelemetry-javaagent.jar</destFileName>
+								</artifactItem>
+								<artifactItem>
+									<groupId>com.gentics.mesh</groupId>
+									<artifactId>mesh-otel-extension</artifactId>
+									<version>${project.version}</version>
+									<type>jar</type>
+									<overWrite>true</overWrite>
+									<outputDirectory>${project.build.directory}/otel</outputDirectory>
+									<destFileName>opentelemetry-mesh-extension.jar</destFileName>
+								</artifactItem>
+							</artifactItems>
+						</configuration>
+					</execution>
 					<execution>
 						<?m2e ignore?>
 						<id>0-copy-sharedlib-dependencies-no-mesh</id>
@@ -217,6 +254,8 @@
 						<include>**/*Abstract*Test.java</include>
 						<exclude>**/*Abstract*.java</exclude>
 						<exclude>**/Abstract*.java</exclude>
+						<!-- The tracing tests with the OpenTelemetry Java agent are run by the execution "tracing-tests" -->
+						<exclude>**/tracing/e2e/**</exclude>
 					</excludes>
 					<groups>${surefire.groups}</groups>
 					<excludedGroups>${surefire.excludedGroups}</excludedGroups>
@@ -226,6 +265,46 @@
 						<mesh.testdb.manager.port>${mesh.testdb.manager.port}</mesh.testdb.manager.port>
 					</systemPropertyVariables>
 				</configuration>
+				<executions>
+					<execution>
+						<id>tracing-tests</id>
+						<goals>
+							<goal>test</goal>
+						</goals>
+						<configuration>
+							<includes>
+								<include>**/tracing/e2e/*Test.java</include>
+							</includes>
+							<excludes combine.self="override">
+								<exclude>**/Abstract*.java</exclude>
+							</excludes>
+							<reportNameSuffix>hsqldb-tracing</reportNameSuffix>
+							<argLine>-Xms128m -Xmx512m
+								--add-opens=java.base/java.util=ALL-UNNAMED
+								-javaagent:${project.build.directory}/otel/opentelemetry-javaagent.jar
+							</argLine>
+							<systemPropertyVariables>
+								<tracing.otlp.port>${tracing.otlp.port}</tracing.otlp.port>
+							</systemPropertyVariables>
+							<environmentVariables>
+								<!-- Configured like the Mesh image (server/Dockerfile) -->
+								<OTEL_JAVAAGENT_EXTENSIONS>${project.build.directory}/otel/opentelemetry-mesh-extension.jar</OTEL_JAVAAGENT_EXTENSIONS>
+								<OTEL_TRACES_SAMPLER>gentics_mesh</OTEL_TRACES_SAMPLER>
+								<OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS>X-Request-Id</OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS>
+								<OTEL_INSTRUMENTATION_HIBERNATE_ENABLED>false</OTEL_INSTRUMENTATION_HIBERNATE_ENABLED>
+								<!-- Export to the OTLP receiver of the tests (ExportedSpans) -->
+								<OTEL_SERVICE_NAME>Gentics Mesh</OTEL_SERVICE_NAME>
+								<OTEL_EXPORTER_OTLP_PROTOCOL>http/protobuf</OTEL_EXPORTER_OTLP_PROTOCOL>
+								<OTEL_EXPORTER_OTLP_ENDPOINT>http://localhost:${tracing.otlp.port}</OTEL_EXPORTER_OTLP_ENDPOINT>
+								<OTEL_METRICS_EXPORTER>none</OTEL_METRICS_EXPORTER>
+								<OTEL_BSP_SCHEDULE_DELAY>100</OTEL_BSP_SCHEDULE_DELAY>
+								<OTEL_BLRP_SCHEDULE_DELAY>100</OTEL_BLRP_SCHEDULE_DELAY>
+								<!-- The OTLP receiver of the tests must not be traced -->
+								<OTEL_INSTRUMENTATION_JAVA_HTTP_SERVER_ENABLED>false</OTEL_INSTRUMENTATION_JAVA_HTTP_SERVER_ENABLED>
+							</environmentVariables>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

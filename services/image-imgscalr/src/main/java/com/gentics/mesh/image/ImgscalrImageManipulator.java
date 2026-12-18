@@ -53,6 +53,7 @@ import com.gentics.mesh.parameter.image.CropMode;
 import com.gentics.mesh.parameter.image.ImageManipulation;
 import com.gentics.mesh.parameter.image.ImageRect;
 import com.gentics.mesh.parameter.image.ResizeMode;
+import com.gentics.mesh.tracing.MeshTracing;
 import com.gentics.mesh.util.NumberUtils;
 import com.sksamuel.scrimage.ImageParseException;
 import com.sksamuel.scrimage.ImmutableImage;
@@ -69,6 +70,11 @@ import io.vertx.reactivex.core.WorkerExecutor;
  * The ImgScalr Manipulator uses a pure java imageio image resizer.
  */
 public class ImgscalrImageManipulator extends AbstractImageManipulator {
+
+	/**
+	 * Name of the span covering an image resize request
+	 */
+	public static final String RESIZE_SPAN = "Resize image";
 
 	private static final Logger log = LoggerFactory.getLogger(ImgscalrImageManipulator.class);
 
@@ -338,7 +344,7 @@ public class ImgscalrImageManipulator extends AbstractImageManipulator {
 
 		String binaryUuid = binary.getUuid();
 
-		return getCacheFilePath(binary, parameters).flatMap(cacheFileInfo -> {
+		return MeshTracing.traceSingle(RESIZE_SPAN, getCacheFilePath(binary, parameters).flatMap(cacheFileInfo -> {
 			if (cacheFileInfo.exists) {
 				if (options.isImageCacheTouch()) {
 					new File(cacheFileInfo.path).setLastModified(System.currentTimeMillis());
@@ -359,7 +365,7 @@ public class ImgscalrImageManipulator extends AbstractImageManipulator {
 					return cacheFilePath;
 				}, false).toSingle();
 			}
-		});
+		}));
 	}
 
 	@Override
@@ -369,7 +375,7 @@ public class ImgscalrImageManipulator extends AbstractImageManipulator {
 		parameters.validateManipulation();
 		parameters.validateLimits(options);
 
-		return s3BinaryStorage.read(bucketName, s3ObjectKey)
+		return MeshTracing.traceSingle(RESIZE_SPAN, s3BinaryStorage.read(bucketName, s3ObjectKey)
 			.flatMapSingle(originalFile -> workerPool.<File>rxExecuteBlocking(() -> {
 				Supplier<InputStream> stream = () -> new ByteArrayInputStream(originalFile.getBytes());
 				String cacheFilePath = resize(stream, parameters, extension -> getS3CachePath() + File.separator + filename);
@@ -380,7 +386,7 @@ public class ImgscalrImageManipulator extends AbstractImageManipulator {
 			})).flatMapSingle(file ->
 				// write cache to AWS
 				s3BinaryStorage.uploadFile(bucketName, s3ObjectKey, file, true)
-						.flatMap(ignoreElement -> Single.just(file))).singleOrError();
+						.flatMap(ignoreElement -> Single.just(file))).singleOrError());
 	}
 
 	@Override

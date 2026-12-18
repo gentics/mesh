@@ -440,6 +440,12 @@
 | *MESH_TEMP_DIR*
 | Override the configured temp directory.  _(tempDirectory)_
 
+| *MESH_TRACING_DETAILED_BATCHES*
+| Override the number of batches per job or index sync, which are traced with their child spans.  _(tracingDetailedBatches)_
+
+| *MESH_TRACING_MAX_BATCH_SPANS*
+| Override the maximum number of traced batch spans per job or index sync.  _(tracingMaxBatchSpans)_
+
 | *MESH_TX_RETRY_DELAY_SECONDS*
 | Override the default transaction retry delay interval.  _(storageOptions.retryDelayMillis)_
 

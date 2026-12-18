@@ -2,9 +2,13 @@ package com.gentics.mesh.auth;
 
 import com.gentics.mesh.auth.handler.MeshAnonymousAuthHandler;
 import com.gentics.mesh.auth.handler.MeshJWTAuthHandler;
+import com.gentics.mesh.core.data.user.HibUser;
+import com.gentics.mesh.core.data.user.MeshAuthUser;
 import com.gentics.mesh.etc.config.MeshOptions;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import io.vertx.ext.web.Route;
+import io.vertx.ext.web.RoutingContext;
 
 /**
  * Main location for the Gentics Mesh auth chain.
@@ -38,5 +42,24 @@ public class MeshAuthChainImpl implements MeshAuthChain {
 		route.handler(rc -> {
 			anonHandler.handle(rc);
 		});
+
+		// Add the authenticated user to the span of the request
+		route.handler(MeshAuthChainImpl::traceUser);
+	}
+
+	/**
+	 * Add the UUID of the authenticated user as attribute to the span of the request (not for the anonymous user), then
+	 * continue with the next handler.
+	 *
+	 * @param rc
+	 */
+	public static void traceUser(RoutingContext rc) {
+		if (rc.user() instanceof MeshAuthUser && MeshTracing.requestSpan(rc).isRecording()) {
+			HibUser user = ((MeshAuthUser) rc.user()).getDelegate();
+			if (!MeshAnonymousAuthHandler.ANONYMOUS_USERNAME.equals(user.getUsername())) {
+				MeshTracing.setUserId(rc, user.getUuid());
+			}
+		}
+		rc.next();
 	}
 }

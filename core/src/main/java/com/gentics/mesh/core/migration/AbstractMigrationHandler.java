@@ -44,6 +44,7 @@ import com.gentics.mesh.distributed.MasterInfoProvider;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.event.EventQueueBatch;
 import com.gentics.mesh.metric.MetricsService;
+import com.gentics.mesh.tracing.BatchTracing;
 import com.gentics.mesh.util.CollectionUtil;
 
 /**
@@ -164,43 +165,54 @@ public abstract class AbstractMigrationHandler extends AbstractHandler implement
 		EventQueueBatch sqb = batchProvider.get();
 		sqb.setCause(cause);
 		int pollCount = options.getMigrationMaxBatchSize();
-		while (!containers.isEmpty()) {
-			// check whether the database is ready for the migration
-			if (db.isReadOnly(false)) {
-				errorsDetected.add(new MigrationAbortedException("Database is read-only."));
-				return errorsDetected;
-			}
-			if (clusteringEnabled && !masterInfoProvider.isMaster()) {
-				errorsDetected.add(new MigrationAbortedException("Instance is not the master."));
-				return errorsDetected;
-			}
-
-			List<T> containerList = CollectionUtil.pollMany(containers, pollCount);
-			try {
-				// Each container migration has its own search queue batch which is then combined with other batch entries.
-				// This prevents adding partial entries from failed migrations.
-				EventQueueBatch containerBatch = batchProvider.get();
-				db.tx(() -> {
-					migrator.accept(containerBatch, containerList, errorsDetected);
-				});
-				sqb.addAll(containerBatch);
-				status.incCompleted(containerList.size());
-				count += containerList.size();
-				if (count % 50 == 0) {
-					log.info("Migrated containers: " + count);
+		// with tracing, each batch gets a span (with child spans only for the first batches of the job, see BatchTracing)
+		BatchTracing batches = new BatchTracing("Migration batch", "Migration batches", options.getTracingMaxBatchSpans(),
+			options.getTracingDetailedBatches());
+		try {
+			while (!containers.isEmpty()) {
+				// check whether the database is ready for the migration
+				if (db.isReadOnly(false)) {
+					errorsDetected.add(new MigrationAbortedException("Database is read-only."));
+					return errorsDetected;
 				}
-			} catch (Exception e) {
-				errorsDetected.add(e);
-			}
+				if (clusteringEnabled && !masterInfoProvider.isMaster()) {
+					errorsDetected.add(new MigrationAbortedException("Instance is not the master."));
+					return errorsDetected;
+				}
 
-			if (count % 500 == 0) {
-				// Process the batch and reset it
-				log.info("Syncing batch with size: " + sqb.size());
-				db.tx(() -> {
-					sqb.dispatch();
-					sqb.clear();
-				});
+				List<T> containerList = CollectionUtil.pollMany(containers, pollCount);
+				try (BatchTracing.Batch batch = batches.start(containerList.size())) {
+					int errorsBefore = errorsDetected.size();
+					try {
+						// Each container migration has its own search queue batch which is then combined with other batch entries.
+						// This prevents adding partial entries from failed migrations.
+						EventQueueBatch containerBatch = batchProvider.get();
+						db.tx(() -> {
+							migrator.accept(containerBatch, containerList, errorsDetected);
+						});
+						sqb.addAll(containerBatch);
+						status.incCompleted(containerList.size());
+						count += containerList.size();
+						if (count % 50 == 0) {
+							log.info("Migrated containers: " + count);
+						}
+					} catch (Exception e) {
+						errorsDetected.add(e);
+					}
+					batch.addCount(BatchTracing.ERRORS, errorsDetected.size() - errorsBefore);
+
+					if (count % 500 == 0) {
+						// Process the batch and reset it
+						log.info("Syncing batch with size: " + sqb.size());
+						db.tx(() -> {
+							sqb.dispatch();
+							sqb.clear();
+						});
+					}
+				}
 			}
+		} finally {
+			batches.end();
 		}
 		if (sqb.size() > 0) {
 			log.info("Syncing last batch with size: " + sqb.size());

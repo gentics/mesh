@@ -14,7 +14,11 @@ import com.gentics.mesh.core.rest.event.MeshEventModel;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.event.EventQueueBatch;
 import com.gentics.mesh.json.JsonUtil;
+import com.gentics.mesh.tracing.MeshTracing;
 
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.context.Scope;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.DeliveryOptions;
 import io.vertx.core.eventbus.EventBus;
@@ -28,6 +32,11 @@ import org.slf4j.LoggerFactory;
 public class EventQueueBatchImpl implements EventQueueBatch {
 
 	private static final Logger log = LoggerFactory.getLogger(EventQueueBatchImpl.class);
+
+	/**
+	 * Span attribute of the dispatch span: the number of dispatched events
+	 */
+	private static final AttributeKey<Long> EVENT_COUNT = AttributeKey.longKey("mesh.events.count");
 
 	private String batchId;
 
@@ -79,6 +88,24 @@ public class EventQueueBatchImpl implements EventQueueBatch {
 
 	@Override
 	public void dispatch() {
+		if (getEntries().isEmpty()) {
+			dispatchEntriesAndActions();
+		} else {
+			Span span = MeshTracing.tracer().spanBuilder("Dispatch events")
+				.setAttribute(EVENT_COUNT, (long) getEntries().size())
+				.startSpan();
+			try (Scope scope = span.makeCurrent()) {
+				dispatchEntriesAndActions();
+			} catch (RuntimeException | Error e) {
+				MeshTracing.recordError(span, e);
+				throw e;
+			} finally {
+				span.end();
+			}
+		}
+	}
+
+	private void dispatchEntriesAndActions() {
 		EventBus eventbus = vertx.eventBus();
 		// TODO buffer event dispatching?
 		getEntries().forEach(entry -> {
@@ -91,8 +118,9 @@ public class EventQueueBatchImpl implements EventQueueBatch {
 			if (log.isTraceEnabled()) {
 				log.trace("Dispatching event '{}' with payload:\n{}", event, json);
 			}
+			// The trace context headers allow consumers to link their work to the trace of the request
 			eventbus.publish(event.getAddress(), new JsonObject(json),
-					new DeliveryOptions().addHeader(SENDER_HEADER, options.getNodeName()));
+					MeshTracing.inject(new DeliveryOptions().addHeader(SENDER_HEADER, options.getNodeName())));
 		});
 		getEntries().clear();
 

@@ -65,6 +65,13 @@
 			<groupId>com.google.dagger</groupId>
 			<artifactId>dagger</artifactId>
 		</dependency>
+
+		<!-- Extension for the OpenTelemetry Java agent, copied into the image -->
+		<dependency>
+			<groupId>com.gentics.mesh</groupId>
+			<artifactId>mesh-otel-extension</artifactId>
+			<scope>provided</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -101,6 +108,31 @@
 							<includeScope>runtime</includeScope>
 							<excludeGroupIds>com.gentics.mesh</excludeGroupIds>
 							<outputDirectory>${project.build.directory}/mavendependencies-sharedlibs</outputDirectory>
+						</configuration>
+					</execution>
+					<execution>
+						<?m2e ignore?>
+						<id>copy-otel-javaagent</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>copy</goal>
+						</goals>
+						<configuration>
+							<artifactItems>
+								<artifactItem>
+									<groupId>io.opentelemetry.javaagent</groupId>
+									<artifactId>opentelemetry-javaagent</artifactId>
+									<version>${otel.javaagent.version}</version>
+									<outputDirectory>${project.build.directory}</outputDirectory>
+									<destFileName>opentelemetry-javaagent.jar</destFileName>
+								</artifactItem>
+								<artifactItem>
+									<groupId>com.gentics.mesh</groupId>
+									<artifactId>mesh-otel-extension</artifactId>
+									<outputDirectory>${project.build.directory}</outputDirectory>
+									<destFileName>opentelemetry-mesh-extension.jar</destFileName>
+								</artifactItem>
+							</artifactItems>
 						</configuration>
 					</execution>
 				</executions>

@@ -15,7 +15,9 @@ import com.gentics.mesh.core.data.user.MeshAuthUser;
 import com.gentics.mesh.core.db.Database;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.http.MeshHeaders;
+import com.gentics.mesh.tracing.MeshTracing;
 
+import io.opentelemetry.api.common.Attributes;
 import io.vertx.core.Future;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.ext.auth.User;
@@ -85,9 +87,9 @@ public class MeshAnonymousAuthHandler extends AuthenticationHandlerImpl<MeshJWTA
 			if (log.isDebugEnabled()) {
 				log.debug("Using anonymous user.");
 			}
-			MeshAuthUser anonymousUser = db.tx(tx -> {
+			MeshAuthUser anonymousUser = MeshTracing.inSpan("Authenticate", Attributes.of(MeshTracing.AUTH_METHOD, "anonymous"), () -> db.tx(tx -> {
 				return tx.userDao().findMeshAuthUserByUsername(ANONYMOUS_USERNAME);
-			});
+			}));
 			if (anonymousUser == null) {
 				if (log.isDebugEnabled()) {
 					log.debug("No anonymous user and authorization header was found. Can't authenticate request.");

@@ -4,6 +4,7 @@ import com.gentics.mesh.core.data.user.HibUser;
 import com.gentics.mesh.core.rest.common.RestModel;
 import com.gentics.mesh.core.rest.error.GenericRestException;
 import com.gentics.mesh.etc.config.HttpServerConfig;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.vertx.core.AsyncResult;
@@ -30,7 +31,10 @@ public abstract class AbstractInternalActionContext extends AbstractActionContex
 
 	@Override
 	public void send(RestModel restModel, HttpResponseStatus status) {
-		send(restModel.toJson(isMinify(getHttpServerConfig())), status);
+		MeshTracing.inSpan("Send response", () -> {
+			send(restModel.toJson(isMinify(getHttpServerConfig())), status);
+			return null;
+		});
 	}
 
 	@Override

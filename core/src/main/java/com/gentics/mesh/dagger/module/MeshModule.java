@@ -14,6 +14,7 @@ import com.gentics.mesh.etc.config.HttpServerConfig;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.handler.impl.MeshBodyHandlerImpl;
 import com.gentics.mesh.image.ImgscalrImageManipulator;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import dagger.Module;
 import dagger.Provides;
@@ -84,6 +85,10 @@ public class MeshModule {
 		corsHandler.allowedHeader("Accept");
 		corsHandler.allowedHeader("Origin");
 		corsHandler.allowedHeader("Cookie");
+		// W3C Trace Context, so that browser clients can continue their trace in Mesh
+		corsHandler.allowedHeader("traceparent");
+		corsHandler.allowedHeader("tracestate");
+		corsHandler.exposedHeader(MeshTracing.TRACE_ID_HEADER);
 		return corsHandler;
 	}
 

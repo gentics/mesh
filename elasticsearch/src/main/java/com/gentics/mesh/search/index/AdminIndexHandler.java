@@ -23,7 +23,11 @@ import com.gentics.mesh.parameter.IndexMaintenanceParameters;
 import com.gentics.mesh.search.IndexHandlerRegistryImpl;
 import com.gentics.mesh.search.SearchProvider;
 import com.gentics.mesh.search.verticle.eventhandler.SyncEventHandler;
+import com.gentics.mesh.tracing.MeshTracing;
 
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import io.reactivex.Observable;
 import io.reactivex.Single;
 import io.vertx.core.Vertx;
@@ -37,6 +41,11 @@ import org.slf4j.LoggerFactory;
 public class AdminIndexHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(AdminIndexHandler.class);
+
+	/**
+	 * Span attribute of the request span: the request invoked an index sync
+	 */
+	private static final AttributeKey<Boolean> INDEX_SYNC = AttributeKey.booleanKey("mesh.index_sync");
 
 	private final Vertx vertx;
 
@@ -97,11 +106,16 @@ public class AdminIndexHandler {
 	 * @param ac
 	 */
 	public void handleSync(InternalActionContext ac) {
+		Context requestContext = Context.current();
 		db.asyncTx(() -> Single.just(ac.getUser().isAdmin()))
 			.subscribe(isAdmin -> {
 				if (isAdmin) {
 					IndexMaintenanceParameters param = ac.getIndexMaintenanceParameters();
-					SyncEventHandler.invokeSync(vertx, param.getIndex());
+					// the sync runs in a trace of its own, linked to the trace of the request
+					try (Scope scope = requestContext.makeCurrent()) {
+						MeshTracing.localRootSpan(requestContext).setAttribute(INDEX_SYNC, true);
+						SyncEventHandler.invokeSync(vertx, param.getIndex());
+					}
 					ac.send(message(ac, "search_admin_index_sync_invoked"), OK);
 				} else {
 					ac.fail(error(FORBIDDEN, "error_admin_permission_required"));

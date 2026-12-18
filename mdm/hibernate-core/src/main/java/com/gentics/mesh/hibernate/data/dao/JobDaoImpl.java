@@ -6,6 +6,7 @@ import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -40,6 +41,7 @@ import com.gentics.mesh.hibernate.data.permission.HibPermissionRoots;
 import com.gentics.mesh.hibernate.event.EventFactory;
 import com.gentics.mesh.parameter.PagingParameters;
 import com.gentics.mesh.parameter.impl.PagingParametersImpl;
+import com.gentics.mesh.tracing.MeshTracing;
 
 import dagger.Lazy;
 import io.vertx.core.Vertx;
@@ -71,6 +73,14 @@ public class JobDaoImpl extends AbstractHibDaoGlobal<HibJob, JobResponse, HibJob
 						daoHelper.findAll(ac, Optional.empty(), ((PagingParameters) new PagingParametersImpl().putSort(pagingInfo.getSort())), Optional.empty()).stream(), 
 						pagingInfo, extraFilter, false)
 				: daoHelper.findAll(ac, pagingInfo, extraFilter, true);
+	}
+
+	@Override
+	public HibJob createPersisted(String uuid, Consumer<HibJob> inflater) {
+		HibJob job = super.createPersisted(uuid, inflater);
+		// correlate the trace, which enqueues the job, with the trace of the job
+		MeshTracing.addJobUuid(job.getUuid());
+		return job;
 	}
 
 	@Override

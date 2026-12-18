@@ -25,7 +25,9 @@ import com.gentics.mesh.core.rest.auth.TokenResponse;
 import com.gentics.mesh.etc.config.AuthenticationOptions;
 import com.gentics.mesh.etc.config.MeshOptions;
 import com.gentics.mesh.shared.SharedKeys;
+import com.gentics.mesh.tracing.MeshTracing;
 
+import io.opentelemetry.api.common.Attributes;
 import io.vertx.core.AsyncResult;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
@@ -255,7 +257,7 @@ public class MeshJWTAuthProvider implements AuthenticationProvider, JWTAuth {
 	 * @throws Exception
 	 */
 	private User loadUserByJWT(JsonObject jwt) throws Exception {
-		return db.tx(tx -> {
+		return MeshTracing.inSpan("Authenticate", Attributes.of(MeshTracing.AUTH_METHOD, "jwt"), () -> db.tx(tx -> {
 			String userUuid = jwt.getString(USERID_FIELD_NAME);
 			MeshAuthUser user = tx.userDao().findMeshAuthUserByUuid(userUuid);
 			if (user == null) {
@@ -282,7 +284,7 @@ public class MeshJWTAuthProvider implements AuthenticationProvider, JWTAuth {
 			}
 
 			return user;
-		});
+		}));
 	}
 
 	/**
