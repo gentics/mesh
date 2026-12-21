@@ -10,7 +10,7 @@
 | permissions
 | yes
 | object
-| Set of permissions which should be applied.  Default: *com.gentics.mesh.core.rest.common.PermissionInfo@3b55dd15*.
+| Set of permissions which should be applied.  Default: *com.gentics.mesh.core.rest.common.PermissionInfo@6468a7b6*.
 
 | recursive
 | no
