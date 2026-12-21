@@ -6,6 +6,11 @@ If you want to add changelog entries, create a new file in changelog/src/changel
 mvn -pl changelog install
 ////
 
+[[v3.3.5]]
+== 3.3.5 (21.12.2026)
+
+icon:check[] Mesh REST Client: Fixed a regression where the client would not refresh the authentication token for a request, even if a refresh was possible.
+
 [[v3.3.4]]
 == 3.3.4 (03.12.2026)
 
@@ -42,6 +47,14 @@ See "MCP Server":https://www.gentics.com/mesh/docs/mcp-server/ in the documentat
 icon:plus[] Search: Added *Content RAG* – semantic search and source-referenced answer generation over Mesh content (enterprise feature, disabled by default). Content is chunked and stored in dedicated `…-ragchunk-…` indices as part of the standard search sync; vectorization is handled by an Elasticsearch ingest pipeline. Included schemas and fields are controlled via the existing `elasticsearch` settings (`rag: true|false`, `rag.fields`) and `noIndex`. Permissions are derived from the requesting user's Mesh token.
 See "Content RAG":https://www.gentics.com/mesh/docs/content-rag/ in the documentation for details.
 
+
+[[v3.2.19]]
+== 3.2.19 (21.12.2026)
+
+icon:check[] Fixed the Docker images entrypoint script to start the server with @exec@ to make sure a container can be gracefully stopped.
+
+
+icon:check[] Search: For users without admin privileges (including anonymous access), raw search requests are now restricted to elements which are covered by the permission checks: elements like `suggest` or `knn` and aggregations which use documents outside of the query (`global`, `significant_terms`, `significant_text`, `terms` with `min_doc_count` 0) are rejected with 400 Bad Request.
 
 [[v3.2.18]]
 == 3.2.18 (03.12.2026)
