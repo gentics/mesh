@@ -1,6 +1,6 @@
 #%RAML 0.8
 title: Gentics Mesh REST API
-version: "3.2.18"
+version: "3.2.19"
 baseUri: "http://localhost:8080/api/v2"
 protocols: [HTTP, HTTPS]
 mediaType: application/json
@@ -1516,7 +1516,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "15494dcb609b4d629437b36d2a2ab5fa"
+                            "uuid" : "87f57a897be64698a7fbb7694ca076bb"
                           } ]
                         }
             responses: 
@@ -3049,7 +3049,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "6e658d0f2da94e4ab68538b2e042cfcf"
+                            "uuid" : "72bc0b6d8e2c48ee9523b40edc69ad84"
                           } ]
                         }
             responses: 
@@ -4355,7 +4355,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "10712cdc50774501b94ec6409b42df2c"
+                            "uuid" : "03434a5818d74fd288b356e94f33f54a"
                           } ]
                         }
             responses: 
@@ -6864,7 +6864,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "3c4b6ac6134c4187bcf2a4fda9f6a2a1"
+                            "uuid" : "1a2b724bc69b44c095919ba71504dc91"
                           } ]
                         }
             responses: 
@@ -9314,7 +9314,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "0958f21d80bc40ac9e2354a8c2f5c17d"
+                            "uuid" : "3e3991813ca74ac48afe03470073ac02"
                           } ]
                         }
             responses: 
@@ -11065,7 +11065,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "df01c3f9368e45a1ac8d6a976cdf6270"
+                            "uuid" : "ee2209defe3b4937a9bda80cd0834e19"
                           } ]
                         }
             responses: 
@@ -17315,7 +17315,7 @@ mediaType: application/json
                                 }
                             example: |
                                 {
-                                  "meshVersion" : "3.2.18",
+                                  "meshVersion" : "3.2.19",
                                   "meshNodeName" : "Reminiscent Tirtouga",
                                   "databaseVendor" : "mariadb",
                                   "databaseVersion" : "10.7",
@@ -19549,9 +19549,6 @@ mediaType: application/json
                                       "focalPointZoom" : {
                                         "type" : "number"
                                       },
-                                      "cacheKey" : {
-                                        "type" : "string"
-                                      },
                                       "size" : {
                                         "type" : "object",
                                         "id" : "urn:jsonschema:com:gentics:mesh:core:rest:node:field:image:Point",
@@ -19566,6 +19563,9 @@ mediaType: application/json
                                             "type" : "number"
                                           }
                                         }
+                                      },
+                                      "cacheKey" : {
+                                        "type" : "string"
                                       }
                                     }
                                   }
@@ -21065,9 +21065,6 @@ mediaType: application/json
                                   "focalPointZoom" : {
                                     "type" : "number"
                                   },
-                                  "cacheKey" : {
-                                    "type" : "string"
-                                  },
                                   "size" : {
                                     "type" : "object",
                                     "id" : "urn:jsonschema:com:gentics:mesh:core:rest:node:field:image:Point",
@@ -21082,6 +21079,9 @@ mediaType: application/json
                                         "type" : "number"
                                       }
                                     }
+                                  },
+                                  "cacheKey" : {
+                                    "type" : "string"
                                   }
                                 }
                               }
@@ -23770,7 +23770,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "72caf1cddca6461f8b1853489384417b"
+                            "uuid" : "4d07470d659f47d297c81e6c3470db68"
                           } ]
                         }
             responses: 
@@ -27245,7 +27245,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "ea5cd1017ae3420fba0b47d1739ee979"
+                            "uuid" : "4680480092f14280aada2e58dfdb46a3"
                           } ]
                         }
             responses: 
@@ -29141,7 +29141,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "d22ef912ca47413a8e9e07d8d0fe74f5"
+                            "uuid" : "6e954135f6c3444ab53633d0c392737e"
                           } ]
                         }
             responses: 
@@ -30402,9 +30402,6 @@ mediaType: application/json
                                       "focalPointZoom" : {
                                         "type" : "number"
                                       },
-                                      "cacheKey" : {
-                                        "type" : "string"
-                                      },
                                       "size" : {
                                         "type" : "object",
                                         "id" : "urn:jsonschema:com:gentics:mesh:core:rest:node:field:image:Point",
@@ -30419,6 +30416,9 @@ mediaType: application/json
                                             "type" : "number"
                                           }
                                         }
+                                      },
+                                      "cacheKey" : {
+                                        "type" : "string"
                                       }
                                     }
                                   }
@@ -31427,9 +31427,6 @@ mediaType: application/json
                                   "focalPointZoom" : {
                                     "type" : "number"
                                   },
-                                  "cacheKey" : {
-                                    "type" : "string"
-                                  },
                                   "size" : {
                                     "type" : "object",
                                     "id" : "urn:jsonschema:com:gentics:mesh:core:rest:node:field:image:Point",
@@ -31444,6 +31441,9 @@ mediaType: application/json
                                         "type" : "number"
                                       }
                                     }
+                                  },
+                                  "cacheKey" : {
+                                    "type" : "string"
                                   }
                                 }
                               }
@@ -33334,7 +33334,7 @@ mediaType: application/json
                           "exclusive" : true,
                           "ignore" : [ {
                             "name" : "admin",
-                            "uuid" : "bc13b6ae27124ee987f02bd6da5d4c82"
+                            "uuid" : "73b3061162e640159e533e4143266a17"
                           } ]
                         }
             responses: 

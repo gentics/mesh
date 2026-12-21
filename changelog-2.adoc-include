@@ -6,6 +6,14 @@ If you want to add changelog entries, create a new file in changelog/src/changel
 mvn -pl changelog install
 ////
 
+[[v3.2.19]]
+== 3.2.19 (21.12.2026)
+
+icon:check[] Fixed the Docker images entrypoint script to start the server with @exec@ to make sure a container can be gracefully stopped.
+
+
+icon:check[] Search: For users without admin privileges (including anonymous access), raw search requests are now restricted to elements which are covered by the permission checks: elements like `suggest` or `knn` and aggregations which use documents outside of the query (`global`, `significant_terms`, `significant_text`, `terms` with `min_doc_count` 0) are rejected with 400 Bad Request.
+
 [[v3.2.18]]
 == 3.2.18 (03.12.2026)
 
