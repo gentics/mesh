@@ -36,12 +36,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Versionen zentral verwaltet -->
-        <spring-boot.version>4.1.1</spring-boot.version>
+        <spring-boot.version>4.1.4</spring-boot.version>
         <elasticsearch-java.version>8.15.3</elasticsearch-java.version>
-        <!-- Spring Boot 4.1.1 managed Tomcat 11.0.24; 11.0.27 schliesst CVE-2026-65182,
-             CVE-2026-65905 und CVE-2026-68525. Bis die naechste Boot-Version nachzieht,
-             wird die Version unten explizit hochgezogen. -->
-        <tomcat.version>11.0.27</tomcat.version>
+        <tomcat.version>11.0.30</tomcat.version>
     </properties>
 
     <dependencyManagement>
