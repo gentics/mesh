@@ -1,5 +1,5 @@
 ---
-title: "Mesh Plugins"
+title: "Gentics Mesh Plugins"
 layout: "section-overview"
 cascade:
   product: "Gentics CMP"
