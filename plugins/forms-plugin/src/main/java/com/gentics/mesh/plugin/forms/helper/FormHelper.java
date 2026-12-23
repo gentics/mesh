@@ -2,6 +2,7 @@ package com.gentics.mesh.plugin.forms.helper;
 
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAccessor;
 import java.util.Objects;
@@ -23,6 +24,16 @@ public class FormHelper {
 	public final static String SUBTYPE_PARAMETER_NAME = "subtype";
 	public final static String DEFAULT_SUBTYPE_PARAMETER_NAME = "defaultSubtype";
 	public final static String SRC_FORMAT = "srcFormat";
+
+	/**
+	 * Default parser for dates: {@link DateTimeFormatter#ISO_DATE} with an optional time
+	 */
+	private final static DateTimeFormatter ISO_DATE_OPTIONAL_TIME = new DateTimeFormatterBuilder()
+		.parseCaseInsensitive()
+		.append(DateTimeFormatter.ISO_LOCAL_DATE)
+		.optionalStart().appendLiteral('T').append(DateTimeFormatter.ISO_LOCAL_TIME).optionalEnd()
+		.optionalStart().appendOffsetId().optionalEnd()
+		.toFormatter();
 
 	private final static Logger log = LoggerFactory.getLogger(FormHelper.class);
 
@@ -163,8 +174,9 @@ public class FormHelper {
 	 *
 	 * <p>
 	 *     The input date is expected to be an {@link DateTimeFormatter#ISO_DATE}
-	 *     (YYYY-MM-DD), unless the optional parameter {@code srcFormat} is
-	 *     specified).
+	 *     (YYYY-MM-DD), optionally followed by a time (YYYY-MM-DDTHH:mm:ss+HH:mm),
+	 *     unless the optional parameter {@code srcFormat} is specified). Date and
+	 *     time are formatted as given, they are not converted to another time zone.
 	 * </p>
 	 *
 	 * <p>
@@ -179,7 +191,7 @@ public class FormHelper {
 	 * @return The input {@code date} formatted with {@code pattern}
 	 */
 	public Object formatDate(Object date, String pattern, Options options) {
-		return formatDateTime(date, pattern, DateTimeFormatter.ISO_DATE, options);
+		return formatDateTime(date, pattern, ISO_DATE_OPTIONAL_TIME, options);
 	}
 
 	/**
