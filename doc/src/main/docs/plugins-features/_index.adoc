@@ -1,3 +1,4 @@
 ---
-title: Other Features
+title: "Premium Features"
+layout: "section-overview"
 ---

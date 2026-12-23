@@ -17,7 +17,6 @@
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<skip.doc.package>true</skip.doc.package>
 	</properties>
 
 	<dependencyManagement>
@@ -107,17 +106,6 @@
 							</arguments>
 						</configuration>
 					</execution>
-					<execution>
-						<id>Generate HTML</id>
-						<goals>
-							<goal>exec</goal>
-						</goals>
-						<phase>prepare-package</phase>
-						<configuration>
-							<skip>${skip.doc.package}</skip>
-							<executable>${basedir}/build/dockerBuild.sh</executable>
-						</configuration>
-					</execution>
 				</executions>
 			</plugin>
 			<plugin>
@@ -125,22 +113,7 @@
 				<artifactId>maven-assembly-plugin</artifactId>
 				<executions>
 					<execution>
-						<id>doc</id>
-						<phase>package</phase>
-						<goals>
-							<goal>single</goal>
-						</goals>
-						<configuration>
-							<skipAssembly>${skip.doc.package}</skipAssembly>
-							<attach>true</attach>
-							<appendAssemblyId>true</appendAssemblyId>
-							<descriptors>
-								<descriptor>${project.basedir}/src/assembly/maven/doc-package.xml</descriptor>
-							</descriptors>
-						</configuration>
-					</execution>
-					<execution>
-						<id>src</id>
+						<id>content</id>
 						<phase>package</phase>
 						<goals>
 							<goal>single</goal>
@@ -149,7 +122,7 @@
 							<attach>true</attach>
 							<appendAssemblyId>true</appendAssemblyId>
 							<descriptors>
-								<descriptor>${project.basedir}/src/assembly/maven/src-package.xml</descriptor>
+								<descriptor>${project.basedir}/src/assembly/maven/content-package.xml</descriptor>
 							</descriptors>
 						</configuration>
 					</execution>

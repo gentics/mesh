@@ -27,8 +27,7 @@ import com.github.jknack.handlebars.Template;
  * Class responsible for invoking all documentation generators.
  */
 public class DocGeneratorRunner {
-    public static File DOCS_FOLDER = new File("src/main/docs");
-    public static File OUTPUT_ROOT_FOLDER = new File(DOCS_FOLDER, "generated");
+    public static File OUTPUT_ROOT_FOLDER = new File("target", "generated-docs");
 
     /**
      * Main method, called during the exec maven goal.

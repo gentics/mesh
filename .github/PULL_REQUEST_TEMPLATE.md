@@ -5,7 +5,7 @@
 ### General
 
 * [ ] Added abstract that describes the change
-* [ ] Added changelog entry to `/CHANGELOG.adoc`
+* [ ] Added changelog entry to `changelog/src/changelog/entries`
 * [ ] Ensured that the change is covered by tests
 * [ ] Ensured that the change is documented in the docs
 

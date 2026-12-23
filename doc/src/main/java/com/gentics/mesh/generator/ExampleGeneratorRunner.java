@@ -13,8 +13,7 @@ import com.gentics.mesh.generator.runner.OpenAPISpecGeneratorRunner;
  */
 public class ExampleGeneratorRunner {
 
-	public static File DOCS_FOLDER = new File("src/main/docs");
-	public static File OUTPUT_ROOT_FOLDER = new File(DOCS_FOLDER, "generated");
+	public static File OUTPUT_ROOT_FOLDER = new File("target", "generated-docs");
 
 	/**
 	 * Start the example generators.

@@ -1,0 +1,39 @@
+---
+title: Support
+---
+
+include::content/mesh/variables.adoc-include[]
+
+== Professional Services
+
+You can take advantage of our fast support with SLAs, enlightening consulting & empowering trainings.
+
+Customers with Professional Service contract get access to our dedicated support system and can report issues via phone.
+
+You can reach us at `mesh@gentics.com` for more details.
+
+== Versioning
+
+We apply link:https://semver.org/[Semantic Versioning] to our releases.
+
+Given a version number **MAJOR**.**MINOR**.**PATCH**:
+
+1. **MAJOR** version we make incompatible API changes,
+2. **MINOR** version we add functionality in a backwards-compatible manner, and
+3. **PATCH** version we make backwards-compatible bug fixes.
+
+== Release Cycle
+
+Gentics Mesh is released as part of the Gentics Content Management Platform (CMP). The link:https://www.gentics.com/cmp/changelog/[changelog] lists which Gentics Mesh versions belong to which CMP release.
+
+Bugfix and security patches will be included in patch level releases.
+
+== Community Support
+
+You can create link:http://stackoverflow.com/questions/tagged/gentics-mesh[Stackoverflow questions].
+
+Issues can be reported via link:https://github.com/gentics/mesh/issues[Github].
+
+== Unsupported releases
+
+Manually build versions (e.g. SNAPSHOT builds) or patches versions are not supported.

@@ -1,5 +1,6 @@
 ---
 title: Mesh GCMS Plugin
+description: "Map Gentics CMS users and groups onto Gentics Mesh users, groups and roles."
 layout: "single"
 ---
 

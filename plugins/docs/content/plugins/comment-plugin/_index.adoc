@@ -1,5 +1,6 @@
 ---
 title: Mesh Comment Plugin
+description: "Let visitors comment on your content, with optional moderation and email notifications."
 layout: "single"
 ---
 

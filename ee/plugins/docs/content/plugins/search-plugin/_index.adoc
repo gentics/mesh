@@ -1,5 +1,6 @@
 ---
 title: Mesh Search Plugin
+description: "Ready-to-use search and autocomplete endpoints without writing Elasticsearch queries."
 layout: "single"
 ---
 

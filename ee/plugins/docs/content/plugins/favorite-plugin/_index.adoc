@@ -1,5 +1,6 @@
 ---
 title: Mesh Favorite Plugin
+description: "Store user-specific lists of favorites for configurable favorite types."
 layout: "single"
 ---
 
