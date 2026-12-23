@@ -62,7 +62,7 @@ include::content/mesh/examples/tables/ElasticSearchOptions.adoc-include[]
 
 The `search.url` parameter must point to the Elasticsearch installation that you want to use.
 
-TIP: You can also use link:{{< relref "/mesh/administration-guide.asciidoc" >}}#_environment_variables[environment variables] to configure Gentics Mesh and change these settings.
+TIP: You can also use link:{{< relref "/mesh/administration-guide.asciidoc" >}}#env[environment variables] to configure Gentics Mesh and change these settings.
 
 === Disabling search
 

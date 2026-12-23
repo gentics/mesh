@@ -10,7 +10,7 @@ NOTE: The monitoring server is un-authenticated and thus should not be exposed t
 
 == Configuration
 
-The network settings for the monitoring server can be configured within the `mesh.yml` or via link:{{< relref "/mesh/administration-guide.asciidoc" >}}#_environment_variables[environment settings].
+The network settings for the monitoring server can be configured within the `mesh.yml` or via link:{{< relref "/mesh/administration-guide.asciidoc" >}}#env[environment settings].
 
 The montoring server can also be turned off via the `enabled` flag.
 

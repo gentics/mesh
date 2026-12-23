@@ -398,4 +398,4 @@ IMPORTANT: Index template, ingest pipeline and inference endpoint are Elasticsea
 == See also
 
 * link:{{< relref "/mesh/elasticsearch.asciidoc" >}}[Elasticsearch] — the underlying search integration, its permission model and its document format
-* link:{{< relref "/mesh/administration-guide.asciidoc" >}}#_environment_variables[Environment variables] — how Gentics Mesh settings are supplied
+* link:{{< relref "/mesh/administration-guide.asciidoc" >}}#env[Environment variables] — how Gentics Mesh settings are supplied

@@ -129,7 +129,7 @@ We should now see `"username": "admin"` in the response which means that we have
 
 == Load Contents
 
-In Gentics Mesh each content is called a _Node_. Nodes are link:{{< relref "/mesh/features.asciidoc" >}}#multilanguage[translateable], link:{{< relref "/mesh/features.asciidoc" >}}#_moving_nodes[movable], link:{{< relref "/mesh/features.asciidoc" >}}#contenttree[nestable], link:{{< relref "/mesh/features.asciidoc" >}}#_versioning[versionable] and link:{{< relref "/mesh/features.asciidoc" >}}#_tagging_nodes[taggable].
+In Gentics Mesh each content is called a _Node_. Nodes are link:{{< relref "/mesh/features.asciidoc" >}}#multilanguage[translateable], link:{{< relref "/mesh/features.asciidoc" >}}#_moving_nodes[movable], link:{{< relref "/mesh/features.asciidoc" >}}#contenttree[nestable], link:{{< relref "/mesh/features.asciidoc" >}}#versioning[versionable] and link:{{< relref "/mesh/features.asciidoc" >}}#_tagging_nodes[taggable].
 
 Loading contents can be done via a simple GET request.
 

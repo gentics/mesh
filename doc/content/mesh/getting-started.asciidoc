@@ -117,7 +117,7 @@ __Features:__
 * link:{{< relref "/mesh/elasticsearch.asciidoc" >}}[Powerful search]
 * link:{{< relref "/mesh/building-blocks.asciidoc" >}}#_user[Users, Groups, Roles]
 * link:{{< relref "/mesh/authentication.asciidoc" >}}#_oauth2_oidc[Keycloak / OAuth 2 support]
-* link:{{< relref "/mesh/features.asciidoc" >}}#_versioning[Versioning]
+* link:{{< relref "/mesh/features.asciidoc" >}}#versioning[Versioning]
 * link:{{< relref "/mesh/events.asciidoc" >}}#_eventbus_bridge_websocket[Web Socket]
 * link:{{< relref "/mesh/clustering.asciidoc" >}}[Clustering]
 * link:{{< relref "/mesh/plugin-system.asciidoc" >}}[Plugin System]

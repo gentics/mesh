@@ -65,7 +65,7 @@ the config.yml and have `+FolderName+`, `+queryFiles/uuid+` and
 
 * *Method*: Post
 * *Data*: Key (named like
-link:#NodeListParameterName[NodeListParameterName]) containing the uuids
+link:#_nodelistparametername[NodeListParameterName]) containing the uuids
 that should be marked as read
 
 This endpoints sets the provided uuids as read so that the unread
@@ -76,7 +76,7 @@ endpoint ignores them for the currently logged in user
 * *Method*: Get
 * *Data*: Provides a json with the data for all the unread nodes for the
 currently logged in user. The structure is defined by the
-link:#dataQueryFile[dataQueryFile] configuration option of the project
+link:#_projects[dataQueryFile] configuration option of the project
 
 Returns the data for the nodes that are unread by the currently logged
 in user.

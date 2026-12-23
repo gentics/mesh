@@ -38,8 +38,8 @@ Docker, installation directory, system requirements, configuration and environme
 recovery and license.
 * link:{{< relref "/mesh/performance.asciidoc" >}}[Performance Guide] – configuration, paging and contents.
 * link:{{< relref "/mesh/contributing.asciidoc" >}}[Contributing] – the big picture, the domain model and the project structure.
-* Premium Features – the link:{{< relref "/mesh/premium-features/cli/index.adoc" >}}[Mesh CLI], the link:{{< relref "/mesh/premium-features/helm-chart/index.adoc" >}}[Helm Chart]
-for Kubernetes, and link:{{< relref "/mesh/premium-features/premium-db/index.adoc" >}}[further SQL databases] as storage.
+* Premium Features – the link:{{< relref "/mesh/premium-features/helm-chart/index.adoc" >}}[Helm Chart]
+for Kubernetes and link:{{< relref "/mesh/premium-features/premium-db/index.adoc" >}}[further SQL databases] as storage.
 * link:{{< relref "/mesh/support.asciidoc" >}}[Support] – professional services, release cycle and community support.
 * link:{{< relref "/mesh/features.asciidoc" >}}[Features] – content tree, pretty URLs, navigation menus, breadcrumbs, WebRoot paths, link
 resolving, image manipulation, file upload, multi-language, permissions, versioning, content branches,
